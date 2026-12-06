@@ -229,10 +229,10 @@ function getSeverityDistribution(findings) {
 // ============================================================
 
 const SEVERITY_COLORS = {
-  critical : "#A91E2C",   // var(--critical)
-  high     : "#C7402F",   // var(--high)
-  medium   : "#B4791B",   // var(--medium)
-  low      : "#2E8B57",   // var(--pass) — used by .low-dot in styles.css
+  critical : "#E5484D",   // semantic critical red
+  high     : "#F97316",   // semantic high orange
+  medium   : "#F5A623",   // semantic medium amber
+  low      : "#2EBD7A",   // semantic low teal green
 };
 
 const SEVERITY_DOT_CLASSES = {
@@ -252,216 +252,567 @@ const SEVERITY_DOT_CLASSES = {
  * renderSeverityDistribution(findings)
  *
  * Calculates the severity distribution and updates:
- *   #severityDonut      — conic-gradient background
- *   #severityTotal      — center number (risk findings only)
- *   #severityTotalLabel — center label
- *   #severityLegend     — four legend rows with dot / name / count / %
+ *   #severityTotal      — total active risk findings
+ *   #severityLegend     — horizontal severity bars with counts / %
  *
  * Handles edge cases:
- *   - zero risk findings: neutral grey donut, all zeros
- *   - single severity present: full single-color segment
- *   - percentages always sum to 100% (last item absorbs rounding error)
+ *   - zero risk findings: all bars remain empty
+ *   - bars scale to the largest severity count
  */
 function renderSeverityDistribution(findings) {
-
-  const donutEl  = document.getElementById("severityDonut");
-  const totalEl  = document.getElementById("severityTotal");
-  const legendEl = document.getElementById("severityLegend");
-
-  if (!donutEl || !totalEl || !legendEl) return;
+  const statsEl = document.getElementById("severityStats");
+  const chartEl = document.getElementById("severityLegend");
+  if (!statsEl || !chartEl) return;
 
   const dist = getSeverityDistribution(findings);
+  const subtitle = document.getElementById("severitySubtitle");
+  if (subtitle) subtitle.textContent = dist.total + " active of " + findings.length + " total";
 
-
-  // ---- 1. Update donut center ----
-
-  totalEl.textContent = dist.total;
-
-
-  // ---- 2. Build conic-gradient for donut ----
-
-  if (dist.total === 0) {
-
-    // No risk findings — render a neutral empty ring
-    donutEl.style.background = "var(--border-soft)";
-
-  } else {
-
-    // Each severity gets a proportional arc segment.
-    // We accumulate degree positions as we go.
-    const segments = [
-      { key: "critical", count: dist.critical },
-      { key: "high",     count: dist.high     },
-      { key: "medium",   count: dist.medium   },
-      { key: "low",      count: dist.low      },
-    ];
-
-    let cumDeg = 0;
-    const stops = [];
-
-    segments.forEach(function(seg) {
-
-      if (seg.count === 0) return;       // zero-count segments get no arc
-
-      const degrees = (seg.count / dist.total) * 360;
-      const color   = SEVERITY_COLORS[seg.key];
-      const start   = cumDeg;
-      cumDeg += degrees;
-
-      stops.push(color + " " + start + "deg " + cumDeg + "deg");
-
-    });
-
-    donutEl.style.background =
-      stops.length
-        ? "conic-gradient(" + stops.join(", ") + ")"
-        : "var(--border-soft)";
-
-  }
-
-
-  // ---- 3. Build legend rows ----
-
-  // Calculate percentages; last non-zero item absorbs rounding
-  // so the displayed values always add to exactly 100%.
-  const ROWS = [
+  const rows = [
     { key: "critical", label: "Critical" },
-    { key: "high",     label: "High"     },
-    { key: "medium",   label: "Medium"   },
-    { key: "low",      label: "Low"      },
+    { key: "high", label: "High" },
+    { key: "medium", label: "Medium" },
+    { key: "low", label: "Low" },
   ];
+  const maxCount = Math.max(0, ...rows.map(row => dist[row.key]));
+  const axisMax = maxCount ? maxCount / 0.9 : 5;
+  const formatTick = value => value >= 1000
+    ? (value % 1000 === 0 ? value / 1000 : Number((value / 1000).toFixed(1))) + "K"
+    : String(Math.round(value));
 
-  // Compute raw percentages first
-  let sumPct   = 0;
-  let lastIdx  = -1;
-
-  const pcts = ROWS.map(function(row, i) {
-
-    if (dist.total === 0) return 0;
-
-    const raw = (dist[row.key] / dist.total) * 100;
-    const pct = Math.round(raw);
-
-    if (dist[row.key] > 0) lastIdx = i;
-
-    sumPct += pct;
-    return pct;
-
-  });
-
-  // Adjust last non-zero item to absorb rounding drift
-  if (lastIdx >= 0 && dist.total > 0) {
-    pcts[lastIdx] += (100 - sumPct);
-  }
-
-  // Build HTML for each legend row
-  legendEl.innerHTML = ROWS.map(function(row, i) {
-
-    const count     = dist[row.key];
-    const pct       = pcts[i];
-    const dotClass  = SEVERITY_DOT_CLASSES[row.key];
-    const pctStr    = dist.total > 0 ? pct + "%" : "0%";
-
+  statsEl.innerHTML = rows.map(function(row) {
     return [
-      '<div class="severity-item">',
-      '  <span>',
-      '    <span class="severity-dot ' + dotClass + '"></span>',
-      '    ' + row.label,
-      '  </span>',
-      '  <span class="severity-legend-right">',
-      '    <strong>' + count + '</strong>',
-      '    <span class="severity-pct">' + pctStr + '</span>',
-      '  </span>',
+      '<div class="severity-stat">',
+      '  <span>' + row.label + '</span>',
+      '  <strong>' + dist[row.key] + '<small> findings</small></strong>',
       '</div>',
     ].join("\n");
-
   }).join("\n");
 
-
-  // ---- 4. Trigger fade-in animation on the donut ----
-  // Remove and re-add the animation class so it replays on refresh.
-  donutEl.classList.remove("donut-fade-in");
-
-
-  // Forcing a reflow before re-adding ensures the animation fires again
-  void donutEl.offsetWidth;
-
-  donutEl.classList.add("donut-fade-in");
-
+  const bars = rows.map(function(row) {
+    const count = dist[row.key];
+    const width = axisMax ? count / axisMax * 100 : 0;
+    return [
+      '<div class="severity-item severity-item-' + row.key + '">',
+      '  <div class="severity-item-label">' + row.label + '</div>',
+      '  <div class="severity-bar-track" role="img" aria-label="' + row.label + ': ' + count + ' findings">',
+      '    <span class="severity-bar-fill" style="--bar-width:' + width + '%"></span>',
+      '  </div>',
+      '</div>',
+    ].join("\n");
+  }).join("\n");
+  const ticks = Array.from({ length: 5 }, (_, index) => '<span>' + formatTick(axisMax * index / 4) + '</span>').join("");
+  chartEl.innerHTML = bars + '<div class="severity-axis" aria-hidden="true">' + ticks + '</div>';
 }
 
+// Reference-style concentric severity graph. This is kept separate from
+// the existing Findings by Severity bar chart.
+function renderSeverityMix(findings) {
+  const chartEl = document.getElementById("severityMixChart");
+  const legendEl = document.getElementById("severityMixLegend");
+  const subtitleEl = document.getElementById("severityMixSubtitle");
+  if (!chartEl || !legendEl) return;
 
+  const dist = getSeverityDistribution(findings);
+  const rows = [
+    { key: "critical", label: "Critical" },
+    { key: "high", label: "High" },
+    { key: "medium", label: "Medium" },
+    { key: "low", label: "Low" },
+  ];
+  const percent = key => dist.total ? Math.round(dist[key] / dist.total * 100) : 0;
+  const centerLabel = dist.total.toLocaleString();
+  const centerFontSize = centerLabel.length > 5 ? 18 : centerLabel.length > 3 ? 23 : 30;
+
+  const arcPath = radius => {
+    const center = 150;
+    const point = angle => {
+      const radians = angle * Math.PI / 180;
+      return {
+        x: (center + radius * Math.cos(radians)).toFixed(2),
+        y: (center + radius * Math.sin(radians)).toFixed(2),
+      };
+    };
+    const start = point(135);
+    const end = point(405);
+    return "M " + start.x + " " + start.y +
+      " A " + radius + " " + radius + " 0 1 1 " + end.x + " " + end.y;
+  };
+
+  const rings = rows.map((row, index) => {
+    const path = arcPath(126 - index * 25);
+    const value = dist[row.key];
+    return [
+      '<g class="severity-mix-ring severity-mix-ring-' + row.key + '" aria-hidden="true">',
+      '  <path class="severity-mix-track" d="' + path + '" pathLength="100"></path>',
+      value ? '  <path class="severity-mix-value" d="' + path + '" pathLength="100" stroke-dasharray="' + percent(row.key) + ' 100"></path>' : "",
+      '</g>',
+    ].join("");
+  }).join("");
+
+  const description = rows.map(row =>
+    row.label + " " + dist[row.key] + " (" + percent(row.key) + "%)"
+  ).join(", ");
+
+  chartEl.innerHTML = [
+    '<svg class="severity-mix-svg" viewBox="0 0 300 300" role="img" aria-labelledby="severityMixTitle severityMixDescription">',
+    '  <title id="severityMixTitle">Active findings severity mix</title>',
+    '  <desc id="severityMixDescription">' + dist.total + " active findings. " + description + '.</desc>',
+    rings,
+    '  <text class="severity-mix-total" x="150" y="143" style="font-size:' + centerFontSize + 'px">' + centerLabel + '</text>',
+    '  <text class="severity-mix-caption" x="150" y="168">ACTIVE FINDINGS</text>',
+    '</svg>',
+  ].join("");
+
+  legendEl.innerHTML = rows.map(row => [
+    '<div class="severity-mix-item severity-mix-item-' + row.key + '" role="listitem">',
+    '  <div class="severity-mix-label"><span class="severity-mix-dot"></span><span>' + row.label + '</span></div>',
+    '  <div class="severity-mix-value"><strong>' + dist[row.key] + '</strong><small>' + percent(row.key) + '%</small></div>',
+    '</div>',
+  ].join("")).join("");
+
+  if (subtitleEl) subtitleEl.textContent = dist.total + " active of " + findings.length + " total";
+}
 
 // ============================================================
 // FINDINGS TREND RENDERER
 // ============================================================
 
 /**
- * ISO 8601 Week Number calculation.
+ * Aggregates recent finding dates into 30 daily or 12 weekly buckets.
+ * Missing buckets remain zero so gaps are represented in the trend.
  */
-function getISOWeekNumber(d) {
-  const date = new Date(d.getTime());
-  date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7));
-  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
-  return weekNo;
+function getTrendSeverityKey(finding) {
+  const severity = String(finding && finding.severity || "").toUpperCase();
+  if (severity === "INFORMATIONAL") return "info";
+  return ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"].includes(severity)
+    ? severity.toLowerCase()
+    : null;
+}
+
+function aggregateFindingsTrend(findings, period, now = new Date()) {
+  const isWeekly = period === "Weekly";
+  const bucketSize = isWeekly ? 7 : 1;
+  const bucketCount = isWeekly ? 12 : 30;
+  const dayMs = 24 * 60 * 60 * 1000;
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const daysSinceMonday = (new Date(today).getUTCDay() + 6) % 7;
+  const firstBucket = isWeekly
+    ? today - daysSinceMonday * dayMs - (bucketCount - 1) * bucketSize * dayMs
+    : today - (bucketCount - 1) * dayMs;
+  const periodMs = bucketSize * dayMs;
+  const data = Array.from({ length: bucketCount }, function(_, index) {
+    const timestamp = firstBucket + index * periodMs;
+    const date = new Date(timestamp);
+    return {
+      key: date.toISOString().slice(0, 10),
+      label: date.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+      timestamp: timestamp,
+      critical: 0,
+      high: 0,
+      medium: 0,
+      low: 0,
+      info: 0,
+      total: 0,
+    };
+  });
+
+  (Array.isArray(findings) ? findings : []).forEach(function(f) {
+    const severityKey = getTrendSeverityKey(f);
+    if (!severityKey || ["PASS", "RESOLVED"].includes(String(f && f.status || "").toUpperCase())) return;
+    if (!f || !f.detected_at) return;
+
+    const date = new Date(f.detected_at);
+    if (isNaN(date.getTime())) return;
+    const findingDay = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    const index = Math.floor((findingDay - firstBucket) / periodMs);
+    if (index < 0 || index >= bucketCount || findingDay > today) return;
+
+    data[index][severityKey]++;
+    data[index].total++;
+  });
+
+  return data;
+}
+
+function buildIllustrativeTrend(period, now = new Date()) {
+  const data = aggregateFindingsTrend([], period, now);
+  const lastIndex = Math.max(1, data.length - 1);
+  data.forEach(function(point, index) {
+    const progress = index / lastIndex;
+    const criticalWave = (Math.sin(progress * Math.PI * 3 - 0.8) + 1) / 2;
+    const highWave = (Math.sin(progress * Math.PI * 2 + 0.5) + 1) / 2;
+    const mediumWave = (Math.sin(progress * Math.PI * 2.5 - 1.1) + 1) / 2;
+    const lowWave = (Math.sin(progress * Math.PI * 1.5 + 0.9) + 1) / 2;
+    const infoWave = (Math.sin(progress * Math.PI * 2.2 + 1.3) + 1) / 2;
+    point.critical = 1 + Math.round(criticalWave * 3);
+    point.high = 3 + Math.round(highWave * 5);
+    point.medium = 4 + Math.round(mediumWave * 4);
+    point.low = 6 + Math.round(lowWave * 6);
+    point.info = 1 + Math.round(infoWave * 2);
+    point.total = point.critical + point.high + point.medium + point.low + point.info;
+  });
+  return data;
 }
 
 
-/**
- * Aggregates findings by the chosen period ('Daily' or 'Weekly').
- * Only processes CRITICAL, HIGH, MEDIUM, LOW severities.
- */
-function aggregateFindingsTrend(findings, period) {
-  const aggregated = {};
+function buildRadialSegmentPath(cx, cy, innerRadius, outerRadius, startAngle, endAngle) {
+  const toPoint = function(radius, angle) {
+    const radians = angle * Math.PI / 180;
+    return [
+      (cx + Math.cos(radians) * radius).toFixed(2),
+      (cy + Math.sin(radians) * radius).toFixed(2),
+    ];
+  };
+  const outerStart = toPoint(outerRadius, startAngle);
+  const outerEnd = toPoint(outerRadius, endAngle);
+  const innerEnd = toPoint(innerRadius, endAngle);
+  const innerStart = toPoint(innerRadius, startAngle);
+  const largeArc = endAngle - startAngle > 180 ? 1 : 0;
 
-  findings.forEach(function(f) {
-    const sev = (f.severity || "").toUpperCase();
-    if (!["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(sev)) return;
-    if (!f.detected_at) return;
+  return "M " + outerStart[0] + " " + outerStart[1] +
+    " A " + outerRadius + " " + outerRadius + " 0 " + largeArc + " 1 " + outerEnd[0] + " " + outerEnd[1] +
+    " L " + innerEnd[0] + " " + innerEnd[1] +
+    " A " + innerRadius + " " + innerRadius + " 0 " + largeArc + " 0 " + innerStart[0] + " " + innerStart[1] +
+    " Z";
+}
 
-    const d = new Date(f.detected_at);
-    if (isNaN(d.getTime())) return;
+let focusedTrendSeverity = null;
 
-    let key, label;
-    if (period === "Daily") {
-      // e.g. "Sep 10"
-      const month = d.toLocaleString("en-US", { month: "short" });
-      const day = d.getDate();
-      label = month + " " + day;
-      key = d.getFullYear() + "-" +
-            String(d.getMonth() + 1).padStart(2, "0") + "-" +
-            String(d.getDate()).padStart(2, "0");
-    } else {
-      // e.g. "Wk 36"
-      const week = getISOWeekNumber(d);
-      label = "Wk " + week;
-      key = d.getFullYear() + "-W" + String(week).padStart(2, "0");
-    }
+const TREND_SEVERITIES = [
+  { key: "critical", label: "Critical", color: "#ff2a4b" },
+  { key: "high", label: "High", color: "#ff7300" },
+  { key: "medium", label: "Medium", color: "#ffb700" },
+  { key: "low", label: "Low", color: "#00d2ff" },
+  { key: "info", label: "Informational", color: "#6366f1" },
+];
 
-    if (!aggregated[key]) {
-      aggregated[key] = {
-        key: key,
-        label: label,
-        timestamp: d.getTime(),
-        critical: 0,
-        high: 0,
-        medium: 0,
-        low: 0,
+function escapeTrendText(value) {
+  return String(value).replace(/[&<>"']/g, function(character) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[character];
+  });
+}
+
+function splitTrendCount(total, weights) {
+  let assigned = 0;
+  return weights.map(function(weight, index) {
+    const count = index === weights.length - 1 ? total - assigned : Math.floor(total * weight);
+    assigned += count;
+    return count;
+  });
+}
+
+function groupTrendRecords(records, getLabel) {
+  const groups = new Map();
+  records.forEach(function(record) {
+    const label = String(getLabel(record) || "Unspecified").trim() || "Unspecified";
+    if (!groups.has(label)) groups.set(label, { label: label, count: 0, records: [] });
+    const group = groups.get(label);
+    group.count++;
+    group.records.push(record);
+  });
+  return Array.from(groups.values()).sort(function(a, b) {
+    return b.count - a.count || a.label.localeCompare(b.label);
+  });
+}
+
+function limitTrendGroups(groups, limit, otherLabel) {
+  if (groups.length <= limit) return groups;
+  const visible = groups.slice(0, limit - 1);
+  const overflow = groups.slice(limit - 1);
+  const other = { label: otherLabel, count: 0, records: [] };
+  overflow.forEach(function(group) {
+    other.count += group.count;
+    other.records = other.records.concat(group.records);
+  });
+  visible.push(other);
+  return visible;
+}
+
+function getFindingsInTrendWindow(findings, data, period, now = new Date()) {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const bucketMs = (period === "Weekly" ? 7 : 1) * dayMs;
+  const firstBucket = data.length ? data[0].timestamp : 0;
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+
+  return (Array.isArray(findings) ? findings : []).filter(function(finding) {
+    const severityKey = getTrendSeverityKey(finding);
+    if (!severityKey || ["PASS", "RESOLVED"].includes(String(finding && finding.status || "").toUpperCase())) return false;
+    if (!finding || !finding.detected_at) return false;
+    const date = new Date(finding.detected_at);
+    if (isNaN(date.getTime())) return false;
+    const findingDay = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    const index = Math.floor((findingDay - firstBucket) / bucketMs);
+    return index >= 0 && index < data.length && findingDay <= today;
+  });
+}
+
+const ILLUSTRATIVE_TREND_BRANCHES = [
+  [
+    { label: "Public exposure", value: 350, children: [
+      { label: "Storage controls", value: 180, children: [
+        { label: "Bucket policies", value: 90, children: [
+          { label: "Access rules", value: 50, children: [
+            { label: "Policy details", value: 30 },
+          ] },
+          { label: "Encryption", value: 40 },
+        ] },
+        { label: "Public access blocks", value: 90 },
+      ] },
+      { label: "Identity controls", value: 170, children: [
+        { label: "Role permissions", value: 100, children: [
+          { label: "Admin access", value: 60 },
+          { label: "Trust policy", value: 40 },
+        ] },
+        { label: "Credential rules", value: 70 },
+      ] },
+    ] },
+    { label: "Data protection", value: 262, children: [
+      { label: "Encryption settings", value: 160, children: [
+        { label: "Key policies", value: 100 },
+        { label: "Rotation settings", value: 60 },
+      ] },
+    ] },
+  ],
+  [
+    { label: "Network controls", value: 240, children: [
+      { label: "Security groups", value: 140, children: [
+        { label: "Ingress rules", value: 80, children: [
+          { label: "Open ports", value: 50 },
+        ] },
+        { label: "Egress rules", value: 60 },
+      ] },
+      { label: "Network ACLs", value: 100 },
+    ] },
+    { label: "Configuration", value: 144, children: [
+      { label: "Service settings", value: 90, children: [
+        { label: "Logging", value: 50 },
+        { label: "Encryption", value: 40 },
+      ] },
+    ] },
+  ],
+  [
+    { label: "Patch management", value: 160, children: [
+      { label: "Operating systems", value: 100, children: [
+        { label: "Package versions", value: 60, children: [
+          { label: "Pending patches", value: 35 },
+        ] },
+        { label: "Kernel updates", value: 40 },
+      ] },
+      { label: "Runtime packages", value: 60 },
+    ] },
+    { label: "Audit logging", value: 88 },
+  ],
+  [
+    { label: "Network inventory", value: 110, children: [
+      { label: "Network tags", value: 70, children: [
+        { label: "Unclassified assets", value: 45 },
+        { label: "Ownership tags", value: 25 },
+      ] },
+      { label: "Route tables", value: 40 },
+    ] },
+    { label: "Asset metadata", value: 46 },
+  ],
+  [
+    { label: "Audit trail", value: 82, children: [
+      { label: "Event history", value: 50, children: [
+        { label: "Retention", value: 30 },
+        { label: "Delivery", value: 20 },
+      ] },
+      { label: "Access history", value: 32 },
+    ] },
+  ],
+];
+
+function scaleIllustrativeTrendBranches(total, parentValue, branches) {
+  const branchTotal = branches.reduce(function(sum, branch) {
+    return sum + branch.value;
+  }, 0);
+  let assigned = 0;
+  return branches.map(function(branch, index) {
+    const fillsParent = Math.abs(branchTotal - parentValue) < 0.000001;
+    const count = fillsParent && index === branches.length - 1
+      ? total - assigned
+      : Math.floor(total * branch.value / parentValue);
+    assigned += count;
+    return {
+      label: branch.label,
+      count: count,
+      children: count && branch.children
+        ? scaleIllustrativeTrendBranches(count, branch.value, branch.children)
+        : [],
+    };
+  }).filter(function(branch) { return branch.count > 0; });
+}
+
+function buildTrendDimensionNodes(records, dimensions) {
+  if (!dimensions.length) return [];
+  const dimension = dimensions[0];
+  const matchingRecords = records.filter(function(record) {
+    return String(record[dimension.field] || "").trim();
+  });
+  const groups = limitTrendGroups(
+    groupTrendRecords(matchingRecords, function(record) {
+      return String(record[dimension.field]).trim();
+    }),
+    dimension.limit,
+    dimension.otherLabel
+  );
+  return groups.map(function(group) {
+    return {
+      label: group.label,
+      count: group.count,
+      children: buildTrendDimensionNodes(group.records, dimensions.slice(1)),
+    };
+  });
+}
+
+function buildTrendComposition(data, findings, period, isIllustrative) {
+  const totals = {};
+  TREND_SEVERITIES.forEach(function(severity) {
+    totals[severity.key] = data.reduce(function(sum, point) {
+      return sum + point[severity.key];
+    }, 0);
+  });
+
+  if (isIllustrative) {
+    return TREND_SEVERITIES.map(function(severity, index) {
+      const count = totals[severity.key];
+      const sampleValue = ILLUSTRATIVE_TREND_BRANCHES[index].reduce(function(sum, branch) {
+        return sum + branch.value;
+      }, 0);
+      return Object.assign({}, severity, {
+        count: count,
+        children: scaleIllustrativeTrendBranches(count, sampleValue, ILLUSTRATIVE_TREND_BRANCHES[index]),
+      });
+    });
+  }
+
+  const windowFindings = getFindingsInTrendWindow(findings, data, period);
+  return TREND_SEVERITIES.map(function(severity) {
+    const severityFindings = windowFindings.filter(function(finding) {
+      return getTrendSeverityKey(finding) === severity.key;
+    });
+    const categories = limitTrendGroups(groupTrendRecords(severityFindings, function(finding) {
+      return finding.category || "Uncategorized";
+    }), 6, "Other categories").map(function(category) {
+      return {
+        label: category.label,
+        count: category.count,
+        children: buildTrendDimensionNodes(category.records, [
+          { field: "resource_type", limit: 5, otherLabel: "Other resource types" },
+          { field: "resource_id", limit: 5, otherLabel: "Other resources" },
+          { field: "rule_id", limit: 4, otherLabel: "Other rules" },
+          { field: "region", limit: 4, otherLabel: "Other regions" },
+        ]),
       };
-    }
-    aggregated[key][sev.toLowerCase()]++;
-  });
-
-  // Return array sorted chronologically
-  return Object.values(aggregated).sort(function(a, b) {
-    return a.timestamp - b.timestamp;
+    });
+    return Object.assign({}, severity, {
+      count: totals[severity.key],
+      children: categories,
+    });
   });
 }
 
+function trendColorWithOpacity(hex, opacity) {
+  const value = parseInt(hex.slice(1), 16);
+  const red = (value >> 16) & 255;
+  const green = (value >> 8) & 255;
+  const blue = value & 255;
+  return "rgba(" + red + ", " + green + ", " + blue + ", " + opacity + ")";
+}
+
+function updateTrendLegend(data) {
+  const legend = document.getElementById("trendChartLegend");
+  if (!legend) return;
+  const totals = {};
+  TREND_SEVERITIES.forEach(function(severity) {
+    totals[severity.key] = data.reduce(function(sum, point) {
+      return sum + point[severity.key];
+    }, 0);
+  });
+  const grandTotal = TREND_SEVERITIES.reduce(function(total, severity) {
+    return total + totals[severity.key];
+  }, 0);
+  const percentages = {};
+  let roundedPercentages = 0;
+  let lastNonzeroSeverity = null;
+  TREND_SEVERITIES.forEach(function(severity) {
+    const percentage = grandTotal ? Math.round((totals[severity.key] / grandTotal) * 1000) / 10 : 0;
+    percentages[severity.key] = percentage;
+    roundedPercentages += percentage;
+    if (totals[severity.key] > 0) lastNonzeroSeverity = severity.key;
+  });
+  if (lastNonzeroSeverity) {
+    percentages[lastNonzeroSeverity] = Number(
+      (percentages[lastNonzeroSeverity] + 100 - roundedPercentages).toFixed(1)
+    );
+  }
+  const totalElement = document.getElementById("trendTotalCount");
+  if (totalElement) totalElement.textContent = grandTotal.toLocaleString();
+
+  legend.querySelectorAll("[data-trend-severity]").forEach(function(button) {
+    const key = button.getAttribute("data-trend-severity");
+    const severity = TREND_SEVERITIES.find(function(item) { return item.key === key; });
+    const count = totals[key];
+    const countElement = button.querySelector("[data-trend-count]");
+    const percentElement = button.querySelector("[data-trend-percent]");
+    const percentage = percentages[key] || 0;
+    if (countElement) countElement.textContent = count.toLocaleString();
+    if (percentElement) percentElement.textContent = "(" + percentage.toFixed(1) + "%)";
+    if (severity) {
+      button.setAttribute(
+        "aria-label",
+        severity.label + ": " + count + " findings, " + percentage.toFixed(1) +
+          " percent. Click to highlight this severity; click again to show all severities."
+      );
+    }
+  });
+
+  const changeBadge = document.getElementById("trendChangeBadge");
+  const periodSelect = document.getElementById("trendPeriodSelect");
+  if (changeBadge && periodSelect) {
+    const isWeekly = periodSelect.value === "Weekly";
+    const currentWindow = isWeekly ? data.slice(-1) : data.slice(-7);
+    const previousWindow = isWeekly ? data.slice(-2, -1) : data.slice(-14, -7);
+    const currentCount = currentWindow.reduce(function(sum, point) { return sum + point.total; }, 0);
+    const previousCount = previousWindow.reduce(function(sum, point) { return sum + point.total; }, 0);
+    changeBadge.classList.remove("is-positive", "is-negative", "is-neutral");
+    if (previousCount > 0) {
+      const change = Math.round(((currentCount - previousCount) / previousCount) * 100);
+      changeBadge.textContent = (change > 0 ? "+" : "") + change + "% vs last week";
+      changeBadge.classList.add(change > 0 ? "is-positive" : change < 0 ? "is-negative" : "is-neutral");
+    } else {
+      changeBadge.textContent = "No prior-week baseline";
+      changeBadge.classList.add("is-neutral");
+    }
+  }
+}
+
+function applyTrendSeverityFocus() {
+  const legend = document.getElementById("trendChartLegend");
+  if (legend) {
+    legend.querySelectorAll("[data-trend-severity]").forEach(function(button) {
+      const selected = button.getAttribute("data-trend-severity") === focusedTrendSeverity;
+      button.setAttribute("aria-pressed", String(selected));
+      button.classList.toggle("is-selected", selected);
+    });
+  }
+  document.querySelectorAll("#trendChartWrapper .trend-series").forEach(function(series) {
+    const selected = !focusedTrendSeverity ||
+      series.classList.contains("trend-series-" + focusedTrendSeverity);
+    series.style.opacity = selected ? "1" : "0.15";
+  });
+}
 
 /**
- * Renders an SVG line chart for the aggregated trend data.
+ * Renders a 270-degree sunburst with severity, category, and asset rings.
  */
 function renderFindingsTrend(findings) {
   const wrapper = document.getElementById("trendChartWrapper");
@@ -469,9 +820,20 @@ function renderFindingsTrend(findings) {
   if (!wrapper || !periodSelect) return;
 
   const period = periodSelect.value || "Daily";
-  const data = aggregateFindingsTrend(findings, period);
+  let data = aggregateFindingsTrend(findings, period);
+  const observedPeriods = data.filter(function(point) { return point.total > 0; }).length;
+  const isIllustrative = observedPeriods < 2;
+  const dataNotice = document.getElementById("trendDataNotice");
+  if (dataNotice) {
+    dataNotice.hidden = !isIllustrative;
+    dataNotice.textContent = isIllustrative
+      ? "Illustrative sample only — branch labels and structure are synthetic; counts are not from your cloud scans."
+      : "";
+  }
+  if (isIllustrative) data = buildIllustrativeTrend(period);
+  updateTrendLegend(data);
+  const composition = buildTrendComposition(data, findings, period, isIllustrative);
 
-  // Preserve tooltip element during refresh
   let tooltip = document.getElementById("trendChartTooltip");
   if (!tooltip) {
     tooltip = document.createElement("div");
@@ -479,139 +841,130 @@ function renderFindingsTrend(findings) {
     tooltip.id = "trendChartTooltip";
     wrapper.appendChild(tooltip);
   }
+  tooltip.style.opacity = "0";
 
-  // Handle empty data
-  if (data.length === 0) {
-    wrapper.innerHTML = '<div style="display:flex; height:100%; align-items:center; justify-content:center; color:var(--muted); font-size:14px;">No trend data available</div>';
-    wrapper.appendChild(tooltip); // put it back
-    return;
-  }
+  const width = 420;
+  const height = 420;
+  const centerX = 210;
+  const centerY = 210;
+  const startAngle = -135;
+  const sweepAngle = 270;
+  const ringRadii = [
+    { inner: 45, outer: 70 },
+    { inner: 73, outer: 98 },
+    { inner: 101, outer: 126 },
+    { inner: 129, outer: 154 },
+    { inner: 157, outer: 182 },
+    { inner: 185, outer: 205 },
+  ];
+  const totalFindings = data.reduce(function(total, point) {
+    return total + point.total;
+  }, 0);
+  const tooltipItems = [];
 
-  // Chart configuration
-  const width = 800;
-  const height = 230;
-  const padding = { top: 20, right: 30, bottom: 30, left: 40 };
-  const chartW = width - padding.left - padding.right;
-  const chartH = height - padding.top - padding.bottom;
-
-  // Calculate dynamic scale (max value + 20% headroom, minimum scale of 5)
-  let maxVal = 0;
-  data.forEach(function(d) {
-    maxVal = Math.max(maxVal, d.critical, d.high, d.medium, d.low);
-  });
-  maxVal = Math.max(5, Math.ceil(maxVal * 1.2));
-
-  // Generate Y-axis grid
-  const yTicks = 4;
-  let gridLines = "";
-  let yLabels = "";
-  for (let i = 0; i <= yTicks; i++) {
-    const val = Math.round((maxVal / yTicks) * i);
-    const y = height - padding.bottom - (val / maxVal) * chartH;
-    gridLines += '<line x1="' + padding.left + '" y1="' + y + '" x2="' + (width - padding.right) + '" y2="' + y + '" class="chart-grid-line" />';
-    yLabels += '<text x="' + (padding.left - 10) + '" y="' + (y + 4) + '" text-anchor="end" class="chart-axis-text">' + val + '</text>';
-  }
-
-  // Calculate X-axis positions
-  const pointCount = data.length;
-  const xStep = pointCount > 1 ? chartW / (pointCount - 1) : chartW / 2;
-  const skip = Math.max(1, Math.ceil(pointCount / 10)); // prevent label overcrowding
-
-  let xLabels = "";
-  const points = { critical: [], high: [], medium: [], low: [] };
-  let hoverAreas = "";
-
-  data.forEach(function(d, i) {
-    const x = padding.left + (pointCount > 1 ? i * xStep : xStep);
-
-    // Label visibility
-    if (i % skip === 0 || i === pointCount - 1) {
-      xLabels += '<text x="' + x + '" y="' + (height - 10) + '" text-anchor="middle" class="chart-axis-text">' + d.label + '</text>';
+  let angleCursor = startAngle;
+  const ringMarkup = composition.map(function(severity) {
+    if (!severity.count || !totalFindings) return "";
+    const severitySpan = (severity.count / totalFindings) * sweepAngle;
+    const severityStart = angleCursor;
+    const severityEnd = severityStart + severitySpan;
+    function drawNode(node, depth, start, end, categoryLabel) {
+      if (depth > ringRadii.length || node.count <= 0 || end <= start) return "";
+      const ringIndex = depth - 1;
+      const radii = ringRadii[ringIndex];
+      const padding = Math.min(0.46, (end - start) * 0.08);
+      const path = buildRadialSegmentPath(
+        centerX,
+        centerY,
+        radii.inner,
+        radii.outer,
+        start + padding,
+        end - padding
+      );
+      const tier = ["Severity", "Category", "Resource type", "Resource", "Rule", "Region"][ringIndex];
+      const currentCategory = depth === 2 ? node.label : categoryLabel;
+      const tooltipIndex = tooltipItems.push({
+        severity: severity.label,
+        severityKey: severity.key,
+        label: node.label,
+        count: node.count,
+        tier: tier,
+        category: currentCategory || "",
+      }) - 1;
+      const opacity = Math.max(0.35, 1 - ringIndex * 0.15);
+      const title = [severity.label, tier, currentCategory, node.label, node.count + " findings"]
+        .filter(Boolean)
+        .join(" · ");
+      let markup = '<path class="trend-radial-segment trend-ring-' + ringIndex +
+        '" data-depth="' + depth + '" d="' + path + '" fill="' +
+        trendColorWithOpacity(severity.color, opacity) + '" data-tooltip-index="' + tooltipIndex +
+        '" stroke="var(--bg-panel)" stroke-width="1.5">' +
+        '<title>' + escapeTrendText(title) + '</title>' +
+      '</path>';
+      let childCursor = start;
+      node.children.forEach(function(child) {
+        const childSpan = (end - start) * child.count / node.count;
+        const childEnd = childCursor + childSpan;
+        markup += drawNode(child, depth + 1, childCursor, childEnd, currentCategory);
+        childCursor = childEnd;
+      });
+      return markup;
     }
 
-    // Coordinates for each severity
-    const yC = height - padding.bottom - (d.critical / maxVal) * chartH;
-    const yH = height - padding.bottom - (d.high / maxVal) * chartH;
-    const yM = height - padding.bottom - (d.medium / maxVal) * chartH;
-    const yL = height - padding.bottom - (d.low / maxVal) * chartH;
+    const markup = drawNode(severity, 1, severityStart, severityEnd, "");
+    angleCursor = severityEnd;
+    return '<g class="trend-series trend-series-' + severity.key + '">' + markup + '</g>';
+  }).join("");
 
-    points.critical.push(x + "," + yC);
-    points.high.push(x + "," + yH);
-    points.medium.push(x + "," + yM);
-    points.low.push(x + "," + yL);
-
-    // Hover interaction areas (via data attributes to avoid inline JS globals)
-    const hoverW = pointCount > 1 ? xStep : chartW;
-    const hoverX = pointCount > 1 ? x - xStep / 2 : padding.left;
-    
-    // Store data nicely for the event listener
-    const tooltipData = {
-      label: d.label,
-      critical: d.critical,
-      high: d.high,
-      medium: d.medium,
-      low: d.low
-    };
-
-    hoverAreas += 
-      '<g class="chart-hover-group" data-tooltip=\'' + JSON.stringify(tooltipData) + '\'>' +
-        '<line x1="' + x + '" y1="' + padding.top + '" x2="' + x + '" y2="' + (height - padding.bottom) + '" class="chart-hover-line" />' +
-        '<rect x="' + hoverX + '" y="' + padding.top + '" width="' + hoverW + '" height="' + chartH + '" class="chart-hover-target" />' +
-      '</g>';
-  });
-
-  // Series rendering helper
-  function drawSeries(key, colorVar) {
-    if (points[key].length === 0) return "";
-    let path = "M " + points[key].join(" L ");
-    let circles = points[key].map(function(pt) {
-      const parts = pt.split(",");
-      return '<circle cx="' + parts[0] + '" cy="' + parts[1] + '" r="4" fill="var(' + colorVar + ')" class="chart-point" />';
-    }).join("");
-
-    return '<path d="' + path + '" stroke="var(' + colorVar + ')" class="chart-line" />' + circles;
-  }
-
-  // Combine SVG
-  const svg = 
-    '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" style="width:100%; height:100%; display:block;">' +
-      gridLines +
-      yLabels +
-      xLabels +
-      drawSeries("critical", "--critical") +
-      drawSeries("high", "--high") +
-      drawSeries("medium", "--medium") +
-      drawSeries("low", "--pass") +
-      hoverAreas +
+  const periodLabel = period === "Weekly" ? "LAST 12 WEEKS" : "LAST 30 DAYS";
+  const svg =
+    '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%; display:block;" role="img" aria-label="Severity, category, and asset composition for ' + periodLabel.toLowerCase() + '">' +
+      ringMarkup +
     '</svg>';
 
-  // Inject SVG but preserve the tooltip node
   wrapper.innerHTML = svg;
   wrapper.appendChild(tooltip);
+  applyTrendSeverityFocus();
 
-  // Bind tooltip hover events natively
-  const hoverGroups = wrapper.querySelectorAll(".chart-hover-group");
-  hoverGroups.forEach(function(group) {
-    group.addEventListener("mouseenter", function(e) {
-      const td = JSON.parse(this.getAttribute("data-tooltip"));
-      tooltip.innerHTML = 
-        '<div class="chart-tooltip-date">' + td.label + '</div>' +
-        '<div class="chart-tooltip-row"><span style="color:var(--critical)">Critical</span><span>' + td.critical + '</span></div>' +
-        '<div class="chart-tooltip-row"><span style="color:var(--high)">High</span><span>' + td.high + '</span></div>' +
-        '<div class="chart-tooltip-row"><span style="color:var(--medium)">Medium</span><span>' + td.medium + '</span></div>' +
-        '<div class="chart-tooltip-row"><span style="color:var(--pass)">Low</span><span>' + td.low + '</span></div>';
-      
-      const rect = wrapper.getBoundingClientRect();
-      const targetRect = this.querySelector("rect").getBoundingClientRect();
-      // Center tooltip over the hover area
-      const leftPos = (targetRect.left - rect.left) + (targetRect.width / 2);
-      
-      tooltip.style.left = leftPos + "px";
-      tooltip.style.top = "10px";
-      tooltip.style.opacity = "1";
+  function showTooltip(segment, event) {
+    const trend = tooltipItems[Number(segment.getAttribute("data-tooltip-index"))];
+    if (!trend) return;
+    const severity = TREND_SEVERITIES.find(function(item) {
+      return item.key === trend.severityKey;
     });
+    const percent = totalFindings ? (trend.count / totalFindings * 100).toFixed(1) : "0.0";
+    const details = trend.tier !== "Category" && trend.category
+      ? escapeTrendText(trend.category) + " · " + escapeTrendText(trend.label) + " · " + percent + "% of total"
+      : trend.tier === "Category"
+        ? escapeTrendText(trend.label) + " · " + percent + "% of total"
+        : percent + "% of total";
+    tooltip.innerHTML =
+      '<div class="chart-tooltip-date">' + escapeTrendText(trend.tier) + '</div>' +
+      '<div class="chart-tooltip-row"><span style="color:' + (severity ? severity.color : "inherit") + '">' +
+        escapeTrendText(trend.severity) + '</span><span>' + trend.count.toLocaleString() + '</span></div>' +
+      '<div class="chart-tooltip-meta">' + details + '</div>';
 
-    group.addEventListener("mouseleave", function(e) {
+    const rect = wrapper.getBoundingClientRect();
+    const tooltipWidth = tooltip.offsetWidth;
+    const tooltipHeight = tooltip.offsetHeight;
+    let left = event.clientX - rect.left + 12;
+    let top = event.clientY - rect.top + 12;
+    if (left + tooltipWidth > rect.width) left = event.clientX - rect.left - tooltipWidth - 12;
+    if (top + tooltipHeight > rect.height) top = event.clientY - rect.top - tooltipHeight - 12;
+    tooltip.style.left = Math.max(8, left) + "px";
+    tooltip.style.top = Math.max(8, top) + "px";
+    tooltip.style.transform = "none";
+    tooltip.style.opacity = "1";
+  }
+
+  wrapper.querySelectorAll(".trend-radial-segment").forEach(function(segment) {
+    segment.addEventListener("mouseenter", function(event) {
+      showTooltip(this, event);
+    });
+    segment.addEventListener("mousemove", function(event) {
+      showTooltip(this, event);
+    });
+    segment.addEventListener("mouseleave", function() {
       tooltip.style.opacity = "0";
     });
   });
@@ -684,13 +1037,13 @@ function renderTopFindings(findings) {
     return;
   }
 
+  const maxRisk = Math.max(10, ...top.map(f => parseFloat(f.risk_score) || 0));
   let html = "";
-  
+
   top.forEach(function(f) {
     const sev = (f.severity || "").toUpperCase();
     const sevLower = sev.toLowerCase();
-    
-    // Fallback badge class if unknown severity somehow slips through
+
     let badgeClass = "badge-sev-" + sevLower;
     if (!["critical", "high", "medium", "low"].includes(sevLower)) {
       badgeClass = "badge-sev-medium";
@@ -698,8 +1051,10 @@ function renderTopFindings(findings) {
 
     const title = f.finding || "Unknown Finding";
     const status = (f.status || "").toUpperCase();
-    
-    // Resource formatting
+    const riskNum = (f.risk_score !== undefined && f.risk_score !== null) ? parseFloat(f.risk_score) : null;
+    const riskPct = riskNum !== null && !isNaN(riskNum) ? Math.max(8, Math.min(100, Math.round((riskNum / maxRisk) * 100))) : 0;
+    const avatarText = ((f.cloud || "CS").slice(0, 2)).toUpperCase();
+
     let resourceInfo = "";
     if (f.resource_type && f.resource_id) {
       resourceInfo = f.resource_type + " &bull; " + f.resource_id;
@@ -709,27 +1064,28 @@ function renderTopFindings(findings) {
       resourceInfo = f.resource_type;
     }
 
-    // Cloud / Domain formatting
     let cloudDomainInfo = [];
     if (f.cloud) cloudDomainInfo.push(f.cloud);
     if (f.category || f.domain) cloudDomainInfo.push(f.category || f.domain);
     const cloudMeta = cloudDomainInfo.join(" &bull; ");
 
-    // HTML Structure
-    html += '<div class="top-finding-item" title="Click to view details (not yet implemented)">';
+    html += '<div class="top-finding-item">';
     html +=   '<div class="top-finding-left">';
-    html +=     '<div class="finding-badge ' + badgeClass + '">' + sev + '</div>';
+    html +=     '<div class="top-finding-avatar top-finding-avatar-' + (["critical", "high", "medium", "low"].includes(sevLower) ? sevLower : "medium") + '" aria-hidden="true">' + avatarText + '</div>';
     html +=     '<div class="top-finding-content">';
-    html +=       '<div class="top-finding-title" title="' + title.replace(/"/g, '&quot;') + '">' + title + '</div>';
-    if (resourceInfo) {
-      html +=     '<div class="top-finding-meta">' + resourceInfo + '</div>';
+    html +=       '<div class="top-finding-title-row">';
+    html +=         '<div class="top-finding-title" title="' + title.replace(/"/g, '&quot;') + '">' + title + '</div>';
+    html +=         '<span class="finding-badge ' + badgeClass + '">' + sev + '</span>';
+    html +=       '</div>';
+    if (resourceInfo || cloudMeta) {
+      html +=     '<div class="top-finding-meta">' + [resourceInfo, cloudMeta].filter(Boolean).join(" &middot; ") + '</div>';
     }
-    if (cloudMeta) {
-      html +=     '<div class="top-finding-meta" style="color:var(--muted-light)">' + cloudMeta + '</div>';
+    if (riskNum !== null && !isNaN(riskNum)) {
+      html +=     '<div class="top-finding-bar-track" aria-hidden="true"><span class="top-finding-bar-fill top-finding-bar-' + (["critical", "high", "medium", "low"].includes(sevLower) ? sevLower : "medium") + '" style="width:' + riskPct + '%"></span></div>';
     }
     html +=     '</div>';
     html +=   '</div>';
-    
+
     html +=   '<div class="top-finding-right">';
     if (f.risk_score !== undefined && f.risk_score !== null) {
       html +=   '<div class="top-finding-risk">Risk ' + f.risk_score + '</div>';
@@ -740,7 +1096,7 @@ function renderTopFindings(findings) {
       html +=   '<div class="top-finding-meta" style="font-size:10px;text-transform:uppercase;">' + status + '</div>';
     }
     html +=   '</div>';
-    
+
     html += '</div>';
   });
 
@@ -872,63 +1228,42 @@ function renderComplianceByStandard(findings) {
   const container = document.getElementById("complianceList");
   if (!container) return;
 
-  const data = getComplianceData(findings);
-  let html = "";
-
-  // The current data structure has no framework mappings.
-  // We explicitly show the unsupported state for standard frameworks
-  // to prepare the UI for future integration without fabricating numbers.
-  const standardNames = [
-    "CIS AWS Foundations",
-    "ISO 27001",
-    "SOC 2",
-    "NIST CSF"
+  const standards = [
+    { name: "CIS AWS Foundations", scope: "AWS" },
+    { name: "ISO 27001", scope: "Multi-Cloud" },
+    { name: "SOC 2 Type II", scope: "Multi-Cloud" },
+    { name: "NIST CSF", scope: "Multi-Cloud" }
   ];
-  
-  if (!data.hasFrameworks || data.frameworks.length === 0) {
-    standardNames.forEach(function(name) {
-      html += '<div class="dashboard-bar-row" style="opacity:0.6; cursor:default; border-bottom:1px solid var(--border-soft); padding-bottom:10px; margin-bottom:10px;">';
-      html +=   '<div class="dashboard-bar-header" style="margin-bottom:6px;">';
-      html +=     '<strong style="color:var(--ink); font-size:13px;">' + name + '</strong>';
-      html +=     '<span style="color:var(--muted-light); font-size:11px;">No framework data available</span>';
-      html +=   '</div>';
-      html +=   '<div class="dashboard-bar-track" style="background:var(--surface-soft); height:6px;"></div>';
-      html += '</div>';
-    });
-    
-    // Remove the last border
-    html = html.replace(/margin-bottom:10px;">$/, 'margin-bottom:0; border-bottom:none; padding-bottom:0;">');
-  } else {
-    // Future implementation for real framework data would go here
-  }
 
+  let html = '<table class="compliance-table"><thead><tr><th>Standard</th><th>Scope</th><th>Status</th><th style="text-align:right;">Pass Rate</th></tr></thead><tbody>';
+  standards.forEach(function(std) {
+    html += '<tr>';
+    html +=   '<td style="font-weight:600;color:var(--ink-strong);">' + std.name + '</td>';
+    html +=   '<td style="color:var(--muted);">' + std.scope + '</td>';
+    html +=   '<td><span class="compliance-status-badge">Awaiting Mapping</span></td>';
+    html +=   '<td style="text-align:right;color:var(--muted);">—</td>';
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
   container.innerHTML = html;
 }
 
-/**
- * Renders the Overall Compliance Posture generic generic summary.
- */
 function renderOverallPosture(findings) {
   const container = document.getElementById("overallPostureContent");
   if (!container) return;
 
   const data = getComplianceData(findings);
-  
-  let html = '<div style="display:flex; align-items:center; gap:20px; padding:20px 10px; width:100%; justify-content:center;">';
-  
-  // Large percentage circle or text
-  html += '<div style="font-size:42px; font-weight:700; color:var(--pass); line-height:1;">' + data.generic.score + '%</div>';
-  
-  // Explanation
-  html += '<div style="display:flex; flex-direction:column; gap:4px;">';
-  html +=   '<div style="color:var(--ink-strong); font-size:14px; font-weight:500;">Based on current scan results</div>';
-  html +=   '<div style="color:var(--muted); font-size:12.5px;">' + data.generic.passed + ' passed / ' + data.generic.evaluated + ' evaluated findings</div>';
-  html +=   '<div style="color:var(--muted-light); font-size:11px; margin-top:2px;">(INFO findings excluded)</div>';
-  html += '</div>';
-  
-  html += '</div>';
-
-  container.innerHTML = html;
+  const deg = Math.round((data.generic.score / 100) * 360);
+  container.innerHTML =
+    '<div class="compliance-ring-wrap">' +
+      '<div class="compliance-mini-ring" style="background:conic-gradient(#2EBD7A ' + deg + 'deg, rgba(255,255,255,0.16) ' + deg + 'deg 360deg);">' +
+        '<div class="compliance-mini-ring-inner">' + data.generic.score + '%</div>' +
+      '</div>' +
+      '<div>' +
+        '<div style="font-size:14px;font-weight:700;color:var(--ink-strong);">Overall: ' + data.generic.score + '% compliant</div>' +
+        '<div style="font-size:12.5px;color:var(--muted);margin-top:2px;">' + data.generic.passed + ' passed / ' + data.generic.evaluated + ' evaluated checks (INFO excluded)</div>' +
+      '</div>' +
+    '</div>';
 }
 
 
@@ -1283,51 +1618,93 @@ function renderDashTable() {
 
 function initDashTableControls() {
   const searchInput = document.getElementById("dashSearchInput");
+  const topbarSearchInput = document.getElementById("topbarSearchInput");
   const cloudFilter = document.getElementById("dashCloudFilter");
   const sevFilter = document.getElementById("dashSeverityFilter");
   const statusFilter = document.getElementById("dashStatusFilter");
   const prevBtn = document.getElementById("dashPrevPage");
   const nextBtn = document.getElementById("dashNextPage");
-  
-  // Add listeners only once
+
+  function applySearchValue(val, source) {
+    dashState.search = val;
+    dashState.currentPage = 1;
+    if (searchInput && source !== searchInput) searchInput.value = val;
+    if (topbarSearchInput && source !== topbarSearchInput) topbarSearchInput.value = val;
+    processDashFindings(window.CSPM_FINDINGS || []);
+    renderDashTable();
+  }
+
   if (searchInput && !searchInput.dataset.initialized) {
     searchInput.dataset.initialized = "true";
-    
     searchInput.addEventListener("input", function(e) {
-      dashState.search = e.target.value;
-      dashState.currentPage = 1;
-      processDashFindings(window.CSPM_FINDINGS || []);
-      renderDashTable();
+      applySearchValue(e.target.value, searchInput);
     });
-    
+  }
+
+  if (topbarSearchInput && !topbarSearchInput.dataset.initialized) {
+    topbarSearchInput.dataset.initialized = "true";
+    topbarSearchInput.addEventListener("input", function(e) {
+      applySearchValue(e.target.value, topbarSearchInput);
+    });
+    topbarSearchInput.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        const tablePanel = document.getElementById("latestFindingsPanel");
+        if (tablePanel) tablePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const tag = (document.activeElement && document.activeElement.tagName) || "";
+        if (!["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+          e.preventDefault();
+          topbarSearchInput.focus();
+        }
+      }
+    });
+  }
+
+  if (cloudFilter && !cloudFilter.dataset.initialized) {
+    cloudFilter.dataset.initialized = "true";
     cloudFilter.addEventListener("change", function(e) {
       dashState.cloudFilter = e.target.value;
       dashState.currentPage = 1;
       processDashFindings(window.CSPM_FINDINGS || []);
       renderDashTable();
     });
-    
+  }
+
+  if (sevFilter && !sevFilter.dataset.initialized) {
+    sevFilter.dataset.initialized = "true";
     sevFilter.addEventListener("change", function(e) {
       dashState.severityFilter = e.target.value;
       dashState.currentPage = 1;
       processDashFindings(window.CSPM_FINDINGS || []);
       renderDashTable();
     });
-    
+  }
+
+  if (statusFilter && !statusFilter.dataset.initialized) {
+    statusFilter.dataset.initialized = "true";
     statusFilter.addEventListener("change", function(e) {
       dashState.statusFilter = e.target.value;
       dashState.currentPage = 1;
       processDashFindings(window.CSPM_FINDINGS || []);
       renderDashTable();
     });
-    
+  }
+
+  if (prevBtn && !prevBtn.dataset.initialized) {
+    prevBtn.dataset.initialized = "true";
     prevBtn.addEventListener("click", function() {
       if (dashState.currentPage > 1) {
         dashState.currentPage--;
         renderDashTable();
       }
     });
-    
+  }
+
+  if (nextBtn && !nextBtn.dataset.initialized) {
+    nextBtn.dataset.initialized = "true";
     nextBtn.addEventListener("click", function() {
       const maxPage = Math.ceil(dashState.filteredFindings.length / dashState.itemsPerPage) || 1;
       if (dashState.currentPage < maxPage) {
@@ -1335,21 +1712,24 @@ function initDashTableControls() {
         renderDashTable();
       }
     });
-    
-    document.querySelectorAll("th[data-dash-sort]").forEach(function(th) {
+  }
+
+  document.querySelectorAll("th[data-dash-sort]").forEach(function(th) {
+    if (!th.dataset.initialized) {
+      th.dataset.initialized = "true";
       th.addEventListener("click", function() {
         const key = th.getAttribute("data-dash-sort");
         if (dashState.sortKey === key) {
           dashState.sortDir = dashState.sortDir === "asc" ? "desc" : "asc";
         } else {
           dashState.sortKey = key;
-          dashState.sortDir = key === "detected_at" ? "desc" : "asc"; // Default detected_at to desc, others asc
+          dashState.sortDir = key === "detected_at" ? "desc" : "asc";
         }
         processDashFindings(window.CSPM_FINDINGS || []);
         renderDashTable();
       });
-    });
-  }
+    }
+  });
 }
 
 function refreshDashTable(findings) {
@@ -1494,30 +1874,43 @@ function buildKpiCard({
   value,
   valueClass,
   trendLabel,
-  trendClass,
 }) {
   return `
     <div class="dashboard-kpi-card">
-
       <div class="dashboard-kpi-header">
-        <div class="dashboard-kpi-label">${label}</div>
         <div class="kpi-icon-wrap ${iconClass}">
           ${iconHtml}
         </div>
+        <div class="dashboard-kpi-title">${label}</div>
       </div>
-
       <div class="dashboard-kpi-value ${valueClass || ""}">
         ${value}
       </div>
-
-      <div class="kpi-trend">
-        <span class="kpi-trend-label ${trendClass || "kpi-trend-neutral"}">
-          ${trendLabel}
-        </span>
-      </div>
-
+      <div class="dashboard-kpi-sub">${trendLabel}</div>
     </div>
   `;
+}
+
+function renderDashboardGreeting() {
+  const greetingEl = document.getElementById("dashGreeting");
+  const dateEl = document.getElementById("dashDateLabel");
+  if (!greetingEl && !dateEl) return;
+
+  const now = new Date();
+  const hour = now.getHours();
+  const timeGreeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
+  if (greetingEl) {
+    greetingEl.textContent = timeGreeting + ", Admin";
+  }
+  if (dateEl) {
+    const formatted = now.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+    });
+    dateEl.textContent = "Dashboard \u00B7 " + formatted;
+  }
 }
 
 
@@ -1604,6 +1997,49 @@ function renderDashboardKPIs() {
   ];
 
   container.innerHTML = cards.join("");
+  animateKpiNumbers(container);
+}
+
+/**
+ * Smoothly counts up numeric KPI values using requestAnimationFrame.
+ */
+function animateKpiNumbers(container) {
+  if (!container) return;
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion || typeof window.requestAnimationFrame !== "function") return;
+
+  const valueEls = container.querySelectorAll(".dashboard-kpi-value");
+  valueEls.forEach(function(el) {
+    const raw = (el.textContent || "").trim();
+    const match = raw.match(/^(\d+(?:\.\d+)?)(%?)$/);
+    if (!match) return;
+
+    const target = parseFloat(match[1]);
+    const suffix = match[2] || "";
+    if (!isFinite(target) || target === 0) return;
+
+    const duration = 620;
+    const startTime = performance.now();
+    const isFloat = match[1].includes(".");
+
+    el.textContent = "0" + suffix;
+
+    function tick(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      // Ease-out cubic for calm deceleration
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = target * eased;
+      el.textContent = (isFloat ? current.toFixed(1) : Math.round(current)) + suffix;
+      if (progress < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        el.textContent = raw;
+      }
+    }
+
+    requestAnimationFrame(tick);
+  });
 }
 
 
@@ -1639,10 +2075,12 @@ function renderNotifBadge() {
 // ============================================================
 
 function refreshDashboard() {
+  renderDashboardGreeting();
   renderDashboardKPIs();
   renderNotifBadge();
   const findings = window.CSPM_FINDINGS || CSPM_FINDINGS;
   renderSeverityDistribution(findings);
+  renderSeverityMix(findings);
   renderFindingsTrend(findings);
   renderTopFindings(findings);
   renderRecentActivity(findings);
@@ -1653,6 +2091,168 @@ function refreshDashboard() {
   refreshDashTable(findings);
 }
 
+const dashboardScanApiOrigin = new URL(window.location.origin);
+dashboardScanApiOrigin.port = "8765";
+
+async function dashboardScanApi(path, options = {}) {
+  const response = await fetch(new URL(path, dashboardScanApiOrigin), {
+    credentials: "include",
+    cache: "no-store",
+    ...options
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
+  return payload;
+}
+
+function applyDashboardScanResult(kind, payload) {
+  const sources = {
+    iam: { source: "live-iam-scan", domain: "IAM", storageKey: "cspm-live-iam-scan" },
+    network: { source: "live-network-scan", domain: "NETWORK", storageKey: "cspm-live-network-scan" },
+    data: { source: "live-data-scan", domain: "DATA", storageKey: "cspm-live-data-scan" }
+  };
+  const source = sources[kind];
+  if (!source || payload?.source !== source.source || !Array.isArray(payload.findings)) {
+    throw new Error(`The ${kind} scan returned an invalid result.`);
+  }
+  const findings = window.CSPMShared.getFindings();
+  for (let index = findings.length - 1; index >= 0; index -= 1) {
+    const domain = String(findings[index].domain || findings[index].category || "").toUpperCase();
+    if (domain.includes(source.domain)) findings.splice(index, 1);
+  }
+  payload.findings.forEach((finding) => findings.push(finding));
+  try {
+    window.localStorage.setItem(source.storageKey, JSON.stringify(payload));
+  } catch (error) {
+    console.error(`Unable to persist the live ${kind} scan in browser storage:`, error);
+    return ` ${kind} results will remain visible only until this page is reloaded.`;
+  }
+  return "";
+}
+
+async function startDashboardScan(task) {
+  const options = { method: "POST" };
+  if (task.body) {
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify(task.body);
+  }
+  const payload = await dashboardScanApi(`/api/${task.kind}/scans`, options);
+  return { ...task, status: payload.status };
+}
+
+async function waitForDashboardScan(task) {
+  let status = task.status;
+  while (status?.state === "RUNNING") {
+    await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    const payload = await dashboardScanApi(`/api/${task.kind}/status`);
+    status = payload.status;
+  }
+  const successfulStates = task.kind === "network" ? ["SUCCEEDED", "PARTIAL"] : ["SUCCEEDED"];
+  if (!successfulStates.includes(status?.state)) {
+    throw new Error(status?.error || `${task.label} scan failed.`);
+  }
+  const result = await dashboardScanApi(`/api/${task.kind}/results`);
+  return { task, status, result };
+}
+
+async function runAllDashboardScans() {
+  const button = document.getElementById("scanAllResourcesBtn");
+  const statusNode = document.getElementById("scanAllResourcesStatus");
+  if (!button || !statusNode || button.disabled) return;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  statusNode.dataset.state = "running";
+  statusNode.textContent = "Preparing scans...";
+
+  try {
+    const cloudState = await dashboardScanApi("/api/auth/cloud-config");
+    const configurations = cloudState.configurations || {};
+    const connectedProviders = ["aws", "azure", "gcp"].filter((provider) => configurations[provider]);
+    if (!connectedProviders.length) {
+      throw new Error("Connect a cloud account in Settings > Cloud Connections before scanning.");
+    }
+
+    const awsReady = configurations.aws &&
+      (configurations.aws.credential_mode !== "direct" || cloudState.aws_credentials_available === true);
+    const scanProviders = connectedProviders.filter((provider) => provider !== "aws" || awsReady);
+    const tasks = [];
+    const notices = [];
+    if (configurations.aws && awsReady) {
+      tasks.push({ kind: "iam", label: "IAM" }, { kind: "data", label: "Data" });
+    } else if (configurations.aws) {
+      notices.push("AWS scans skipped: re-enter the direct AWS keys in Settings.");
+    }
+    if (scanProviders.length) {
+      tasks.push({
+        kind: "network",
+        label: "Network",
+        body: { provider: scanProviders.length === 1 ? scanProviders[0] : "all" }
+      });
+    }
+    if (!tasks.length) {
+      throw new Error(notices.join(" ") || "No configured cloud scans are available.");
+    }
+
+    statusNode.textContent = `Starting ${tasks.map((task) => task.label).join(", ")} scans...`;
+    const starts = await Promise.all(tasks.map(async (task) => {
+      try {
+        return await startDashboardScan(task);
+      } catch (error) {
+        return { ...task, error: error instanceof Error ? error.message : `${task.label} scan could not start.` };
+      }
+    }));
+    const started = starts.filter((task) => !task.error);
+    if (started.length) {
+      statusNode.textContent = `Scanning ${started.map((task) => task.label).join(", ")}...`;
+    }
+    const outcomes = await Promise.all(started.map(async (task) => {
+      try {
+        return await waitForDashboardScan(task);
+      } catch (error) {
+        return { task, error: error instanceof Error ? error.message : `${task.label} scan failed.` };
+      }
+    }));
+
+    const messages = notices.slice();
+    let hasIssue = notices.length > 0;
+    for (const task of starts.filter((item) => item.error)) {
+      messages.push(`${task.label}: ${task.error}`);
+      hasIssue = true;
+    }
+    for (const outcome of outcomes) {
+      if (outcome.error) {
+        messages.push(`${outcome.task.label}: ${outcome.error}`);
+        hasIssue = true;
+        continue;
+      }
+      let persistenceNotice;
+      try {
+        persistenceNotice = applyDashboardScanResult(outcome.task.kind, outcome.result);
+      } catch (error) {
+        messages.push(`${outcome.task.label}: ${error instanceof Error ? error.message : "Could not apply scan results."}`);
+        hasIssue = true;
+        continue;
+      }
+      const findingCount = outcome.result.findings.length;
+      if (outcome.status.state === "PARTIAL") {
+        messages.push(`${outcome.task.label} partial (${findingCount} findings): ${outcome.status.error || "limited coverage"}.${persistenceNotice}`);
+        hasIssue = true;
+      } else {
+        messages.push(`${outcome.task.label} complete (${findingCount} findings).${persistenceNotice}`);
+        if (persistenceNotice) hasIssue = true;
+      }
+    }
+    refreshDashboard();
+    statusNode.dataset.state = hasIssue ? "warning" : "ready";
+    statusNode.textContent = messages.join(" ");
+  } catch (error) {
+    statusNode.dataset.state = "error";
+    statusNode.textContent = error instanceof Error ? error.message : "Unable to run cloud scans.";
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+}
 
 
 // ============================================================
@@ -1727,6 +2327,11 @@ if (refreshBtn) {
   });
 }
 
+const scanAllResourcesBtn = document.getElementById("scanAllResourcesBtn");
+if (scanAllResourcesBtn) {
+  scanAllResourcesBtn.addEventListener("click", runAllDashboardScans);
+}
+
 
 // Settings and Alerts are real page links in the dashboard header.
 // Help remains disabled until a help surface is implemented.
@@ -1735,6 +2340,16 @@ const trendSelect = document.getElementById("trendPeriodSelect");
 if (trendSelect) {
   trendSelect.addEventListener("change", () => {
     renderFindingsTrend(CSPM_FINDINGS);
+  });
+}
+const trendLegend = document.getElementById("trendChartLegend");
+if (trendLegend) {
+  trendLegend.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-trend-severity]");
+    if (!button) return;
+    const severity = button.getAttribute("data-trend-severity");
+    focusedTrendSeverity = focusedTrendSeverity === severity ? null : severity;
+    applyTrendSeverityFocus();
   });
 }
 
@@ -1961,98 +2576,41 @@ renderOverallPosture = function(findings) {
 };
 
 
-// ------------------------------------------------------------
-// SEVERITY DONUT MICRO-INTERACTIONS
-// Uses the existing severity aggregation and palette. This adds
-// hover emphasis and a contextual tooltip without changing data.
-// ------------------------------------------------------------
-(function initSeverityDonutInteraction() {
-  var panel = document.getElementById('severityPanel');
-  var donut = document.getElementById('severityDonut');
-  var legend = document.getElementById('severityLegend');
-  if (!panel || !donut || !legend) return;
-
-  var keys = ['critical', 'high', 'medium', 'low'];
-  var names = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
-  var tooltip = document.createElement('div');
-  tooltip.className = 'severity-tooltip';
-  tooltip.setAttribute('role', 'tooltip');
-  panel.appendChild(tooltip);
-  var originalBackground = '';
-  var isEmphasized = false;
-
-  function getCounts() {
-    var distribution = getSeverityDistribution(CSPM_FINDINGS);
-    return keys.map(function(key) { return distribution[key]; });
-  }
-
-  function emphasize(key, event) {
-    var counts = getCounts();
-    var total = counts.reduce(function(sum, count) { return sum + count; }, 0);
-    if (!total) return;
-    if (!isEmphasized) {
-      originalBackground = donut.style.background;
-      isEmphasized = true;
-    }
-
-    var activeIndex = keys.indexOf(key);
-    var currentAngle = 0;
-    var stops = [];
-    counts.forEach(function(count, index) {
-      if (!count) return;
-      var start = currentAngle;
-      currentAngle += count / total * 360;
-      var color = SEVERITY_COLORS[keys[index]];
-      var muted = "color-mix(in srgb, " + color + " 22%, var(--cc-surface) 78%)";
-      stops.push((index === activeIndex ? color : muted) + ' ' + start + 'deg ' + currentAngle + 'deg');
-    });
-    donut.style.background = 'conic-gradient(' + stops.join(', ') + ')';
-
-    var index = keys.indexOf(key);
-    var count = counts[index] || 0;
-    var pct = total ? Math.round(count / total * 100) : 0;
-    tooltip.textContent = names[key] + ' · ' + count + ' findings · ' + pct + '%';
-    if (event) {
-      var bounds = panel.getBoundingClientRect();
-      tooltip.style.left = Math.min(event.clientX - bounds.left + 9, bounds.width - 190) + 'px';
-      tooltip.style.top = Math.max(8, event.clientY - bounds.top - 30) + 'px';
-    }
-    tooltip.classList.add('is-visible');
-  }
-
-  function reset() {
-    donut.style.background = originalBackground;
-    isEmphasized = false;
-    tooltip.classList.remove('is-visible');
-  }
-
-  legend.addEventListener('mouseover', function(event) {
-    var item = event.target.closest('.severity-item');
-    if (!item) return;
-    var index = Array.prototype.indexOf.call(legend.children, item);
-    if (keys[index]) emphasize(keys[index], event);
-  });
-  donut.addEventListener('mousemove', function(event) {
-    var bounds = donut.getBoundingClientRect();
-    var dx = event.clientX - (bounds.left + bounds.width / 2);
-    var dy = event.clientY - (bounds.top + bounds.height / 2);
-    var angle = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-    var counts = getCounts();
-    var total = counts.reduce(function(sum, count) { return sum + count; }, 0);
-    var accumulated = 0;
-    for (var i = 0; i < keys.length; i++) {
-      accumulated += total ? counts[i] / total * 360 : 0;
-      if (counts[i] && angle < accumulated) {
-        emphasize(keys[i], event);
-        break;
-      }
-    }
-  });
-  panel.addEventListener('mouseout', function(event) {
-    if (!panel.contains(event.relatedTarget)) reset();
-  });
-})();
-
 // The enhanced posture renderer is installed after the base initializer.
 // Run it once now so the initial load uses the compact gauge presentation.
 renderOverallPosture(CSPM_FINDINGS);
+
+
+// ============================================================
+// 60FPS SCROLL REVEAL OBSERVER (Glassy V24 Choreography)
+// ============================================================
+(function initScrollReveal() {
+  if (typeof window === "undefined" || !("IntersectionObserver" in window)) return;
+  const setup = () => {
+    const targets = document.querySelectorAll(".content > section, .content > .panel");
+    if (!targets.length) return;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.06, rootMargin: "0px 0px -24px 0px" });
+
+    targets.forEach((el, idx) => {
+      // Keep above-the-fold sections visible immediately
+      if (idx < 2) {
+        el.classList.add("is-visible");
+      } else {
+        el.classList.add("scroll-reveal");
+        io.observe(el);
+      }
+    });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", setup, { once: true });
+  } else {
+    setup();
+  }
+})();

@@ -7,9 +7,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-import boto3
-
-from network_scanner.scanner import scan_security_groups
+from cloud_credentials import create_aws_session
+from network_scanner.scanner import scan_network
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,22 +20,29 @@ def utc_now():
 
 
 def to_record(finding, detected_at):
-    record = finding.to_dict()
+    if hasattr(finding, "to_dict"):
+        record = finding.to_dict()
+    elif isinstance(finding, dict):
+        record = dict(finding)
+    else:
+        raise ValueError("Network scanner returned an unsupported finding")
     severity = str(record["severity"]).upper()
+    resource_id = record["resource_id"]
+    description = record.get("description") or record.get("title") or "Network finding"
     return {
-        "finding_id": f"{record['rule_id']}:{record['resource_id']}",
+        "finding_id": f"{record['rule_id']}:{resource_id}",
         "rule_id": record["rule_id"],
-        "cloud": "AWS",
+        "cloud": str(record.get("provider", "AWS")).upper(),
         "domain": "Network",
-        "category": record["category"],
-        "resource_type": "SecurityGroup",
-        "resource_id": record["resource_id"],
-        "resource_name": record["resource_name"],
-        "finding": record["description"],
+        "category": record.get("category", "Network Security"),
+        "resource_type": record.get("resource_type", "SecurityGroup"),
+        "resource_id": resource_id,
+        "resource_name": record.get("resource_name", ""),
+        "finding": description,
         "severity": severity,
         "evidence": record["evidence"],
-        "recommendation": record["recommendation"],
-        "status": str(record["status"]).upper(),
+        "recommendation": record.get("recommendation") or record.get("remediation", ""),
+        "status": str(record.get("status", "OPEN")).upper(),
         "risk_score": {"CRITICAL": 10, "HIGH": 8, "MEDIUM": 5, "LOW": 2}.get(severity),
         "detected_at": detected_at,
         "source": "live-network-scan",
@@ -56,66 +62,132 @@ def validate_findings(findings):
     return findings
 
 
-def load_latest():
-    if not RESULTS_PATH.exists():
+def load_latest(results_path=None):
+    path = Path(results_path) if results_path else RESULTS_PATH
+    if not path.exists():
         return None
     try:
-        data = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
         validate_findings(data["findings"])
         return data
     except (OSError, ValueError, KeyError, json.JSONDecodeError):
         return None
 
 
-def atomic_write(data):
-    RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    temporary = RESULTS_PATH.with_name(f".{RESULTS_PATH.name}.{uuid.uuid4().hex}.tmp")
+def atomic_write(data, results_path=None):
+    path = Path(results_path) if results_path else RESULTS_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    os.replace(temporary, RESULTS_PATH)
+    os.replace(temporary, path)
 
 
 class NetworkScanService:
-    def __init__(self, scanner=scan_security_groups):
+    def __init__(self, scanner=scan_network, results_path=None):
         self.scanner = scanner
+        self.results_path = results_path
         self.lock = threading.Lock()
         self.status = {"state": "NOT_SCANNED", "job_id": None, "error": None}
 
-    def start(self, profile_name=None, region_name=None):
+    def start(
+        self,
+        profile_name=None,
+        region_name=None,
+        provider="aws",
+        subscription_id=None,
+        project_id=None,
+        organization_id=None,
+        role_arn=None,
+        providers=None,
+        aws_credentials=None,
+    ):
         if not self.lock.acquire(blocking=False):
             return None
         job_id = uuid.uuid4().hex
         self.status = {
-            "state": "RUNNING", "job_id": job_id, "profile_name": profile_name,
-            "region_name": region_name, "started_at": utc_now(), "error": None,
+            "state": "RUNNING", "job_id": job_id, "provider": provider,
+            "profile_name": profile_name, "region_name": region_name,
+            "subscription_id": subscription_id, "project_id": project_id,
+            "organization_id": organization_id,
+            "providers_configured": sorted((providers or {}).keys()),
+            "started_at": utc_now(), "error": None,
         }
         threading.Thread(
             target=self._run,
-            args=(job_id, profile_name, region_name),
+            args=(
+                job_id, profile_name, region_name, provider, subscription_id,
+                project_id, organization_id, role_arn, providers, aws_credentials,
+            ),
             daemon=True,
         ).start()
         return self.status.copy()
 
-    def _run(self, job_id, profile_name, region_name):
+    def _run(
+        self, job_id, profile_name, region_name, provider, subscription_id,
+        project_id, organization_id, role_arn=None, providers=None,
+        aws_credentials=None,
+    ):
         try:
-            client = boto3.Session(
-                profile_name=profile_name or None,
-                region_name=region_name or None,
-            ).client("ec2")
+            if self.scanner is scan_network:
+                scan_options = {
+                    "provider": provider,
+                    "profile_name": profile_name,
+                    "region_name": region_name,
+                    "subscription_id": subscription_id,
+                    "project_id": project_id,
+                    "organization_id": organization_id,
+                    "role_arn": role_arn,
+                    "providers": providers or {},
+                }
+                if aws_credentials:
+                    scan_options["aws_credentials"] = aws_credentials
+                scan_result = self.scanner(**scan_options)
+            else:
+                if aws_credentials:
+                    session = create_aws_session(
+                        profile_name, region_name, role_arn,
+                        aws_credentials=aws_credentials,
+                    )
+                else:
+                    session = create_aws_session(profile_name, region_name, role_arn)
+                client = session.client("ec2")
+                scan_result = {"findings": self.scanner(client), "outcome": "SUCCESS"}
             detected_at = utc_now()
             findings = validate_findings([
                 to_record(finding, detected_at)
-                for finding in self.scanner(client)
+                for finding in scan_result["findings"]
             ])
             completed = utc_now()
+            partial = scan_result.get("outcome") == "PARTIAL"
             atomic_write({
                 "schema_version": 1, "scanner": "network",
                 "source": "live-network-scan", "job_id": job_id,
+                "provider": scan_result.get("provider", str(provider).upper()),
+                "providers_scanned": scan_result.get("providers_scanned", []),
+                "provider_errors": scan_result.get("provider_errors", {}),
+                "coverage_errors": scan_result.get("coverage_errors", []),
                 "profile_name": profile_name, "region_name": region_name,
+                "subscription_id": subscription_id, "project_id": project_id,
+                "organization_id": organization_id,
+                "role_arn": role_arn,
                 "started_at": self.status["started_at"], "completed_at": completed,
-                "outcome": "SUCCESS", "findings": findings,
-                "summary": {"total": len(findings), "open": sum(f["status"] == "OPEN" for f in findings)},
-            })
-            self.status.update({"state": "SUCCEEDED", "completed_at": completed})
+                "outcome": "PARTIAL" if partial else "SUCCESS",
+                "findings": findings,
+                "resources": scan_result.get("resources", []),
+                "summary": {
+                    **scan_result.get("summary", {}),
+                    "total": len(findings),
+                    "open": sum(f["status"] == "OPEN" for f in findings),
+                },
+            }, self.results_path)
+            state = "PARTIAL" if partial else "SUCCEEDED"
+            issues = [
+                f"{cloud}: {message}"
+                for cloud, message in scan_result.get("provider_errors", {}).items()
+            ]
+            issues.extend(scan_result.get("coverage_errors", []))
+            error = "; ".join(issues) or None
+            self.status.update({"state": state, "completed_at": completed, "error": error})
         except Exception as error:
             self.status.update({"state": "FAILED", "completed_at": utc_now(), "error": str(error)[:300]})
         finally:

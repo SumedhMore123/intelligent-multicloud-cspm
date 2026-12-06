@@ -1,0 +1,32 @@
+{
+  "aws": {
+    "resource_type": "instance",
+    "layer": "aws_security_group",
+    "firewall_id": "sg-fixture",
+    "scenarios": {
+      "zero": {"public_ips": [], "route": false, "action": "allow"},
+      "partial": {"public_ips": ["198.51.100.10"], "route": true, "action": "deny"},
+      "full": {"public_ips": ["198.51.100.10"], "route": true, "action": "allow"}
+    }
+  },
+  "azure": {
+    "resource_type": "vm",
+    "layer": "azure_nic_nsg",
+    "firewall_id": "/subscriptions/test/resourceGroups/net/providers/Microsoft.Network/networkSecurityGroups/nsg-fixture",
+    "scenarios": {
+      "zero": {"public_ips": [], "route": false, "action": "allow"},
+      "partial": {"public_ips": ["198.51.100.11"], "route": true, "action": "deny"},
+      "full": {"public_ips": ["198.51.100.11"], "route": true, "action": "allow"}
+    }
+  },
+  "gcp": {
+    "resource_type": "compute_instance",
+    "layer": "gcp_firewall",
+    "firewall_id": "projects/test/global/firewalls/fw-fixture",
+    "scenarios": {
+      "zero": {"public_ips": [], "route": false, "action": "allow"},
+      "partial": {"public_ips": ["198.51.100.12"], "route": true, "action": "deny"},
+      "full": {"public_ips": ["198.51.100.12"], "route": true, "action": "allow"}
+    }
+  }
+}

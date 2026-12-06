@@ -1,5 +1,8 @@
 (() => {
   "use strict";
+  const apiOrigin = new URL(window.location.origin);
+  apiOrigin.port = "8765";
+  const apiFetch = (path, options = {}) => fetch(new URL(path, apiOrigin), { credentials: "include", ...options });
   const $ = (id) => document.getElementById(id);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const PAGE_SIZE = 20;
@@ -226,7 +229,7 @@
   }
   async function loadSavedDataScan() {
     try {
-      const response = await fetch("http://127.0.0.1:8765/api/data/results", { cache: "no-store" });
+      const response = await apiFetch("/api/data/results", { cache: "no-store" });
       if (!response.ok) return;
       const payload = await response.json();
       if (payload.source === "live-data-scan") {
@@ -243,21 +246,16 @@
     button.setAttribute("aria-busy", "true");
     setLiveStatus("Data scan is running. Waiting for AWS S3 results...");
     try {
-      const body = {};
-      const profile = $("dataAwsProfile").value.trim();
-      const region = $("dataAwsRegion").value.trim();
-      if (profile) body.profile_name = profile;
-      if (region) body.region_name = region;
-      const response = await fetch("http://127.0.0.1:8765/api/data/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await apiFetch("/api/data/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Unable to start data scan.");
       let status = payload.status;
       while (status.state === "RUNNING") {
         await new Promise((resolve) => window.setTimeout(resolve, 500));
-        status = (await (await fetch("http://127.0.0.1:8765/api/data/status", { cache: "no-store" })).json()).status;
+        status = (await (await apiFetch("/api/data/status", { cache: "no-store" })).json()).status;
       }
       if (status.state !== "SUCCEEDED") throw new Error(status.error || "Data scan failed.");
-      const result = await (await fetch("http://127.0.0.1:8765/api/data/results", { cache: "no-store" })).json();
+      const result = await (await apiFetch("/api/data/results", { cache: "no-store" })).json();
       applyLiveDataResult(result);
       setLiveStatus(`Live data scan completed. ${result.findings.length} findings recorded.`);
     } catch (error) {

@@ -171,6 +171,35 @@
     ["alertsSummary", "alertsQueue", "alertsToolbar", "alertsTablePanel"].forEach((id) => $(id).hidden = true);
     $("alertsError").hidden = false; $("alertsError").querySelector("h2").textContent = "Unable to load alerts"; $("alertsError").querySelector("p").textContent = "Refresh to retry.";
   }
+  function renderLiveNotifications(payload) {
+    const notifications = Array.isArray(payload.notifications) ? payload.notifications : [];
+    const liveFindings = Array.isArray(payload.live_findings) ? payload.live_findings : [];
+    const status = $("alertsLiveStatus");
+    const queueError = payload.event_error ? ` AWS event queue: ${payload.event_error}` : "";
+    status.textContent = `${Number(payload.unread_count) || 0} unread · checked just now.${queueError}`;
+    $("alertsLiveList").innerHTML = notifications.length
+      ? notifications.slice(0, 6).map((notification) => `<li><span class="alerts-live-severity" data-severity="${esc(notification.severity || "MEDIUM").toLowerCase()}">${esc(notification.severity || "MEDIUM")}</span><span class="alerts-live-copy"><strong>${esc(notification.title || "Security notification")}</strong><small>${esc(notification.source || "CSPM")} · ${esc(notification.cloud || "")} · ${esc(formatDate(notification.detected_at))}</small></span>${notification.read ? "" : '<span class="alerts-live-unread">New</span>'}</li>`).join("")
+      : '<li>No live notifications have been received yet.</li>';
+    if (!liveFindings.length || !window.CSPMShared) return;
+    try {
+      shared = window.CSPMShared;
+      const current = typeof shared.getFindings === "function" ? shared.getFindings() : [];
+      const merged = new Map();
+      [...(Array.isArray(current) ? current : []), ...liveFindings].forEach((finding, index) => {
+        if (!finding || typeof finding !== "object") return;
+        const key = String(finding.finding_id || finding.rule_id || `${finding.cloud || ""}|${finding.resource_id || ""}|${finding.finding || index}`);
+        merged.set(key, finding);
+      });
+      findings = Array.from(merged.values());
+      alerts = getDerivedAlerts(findings);
+      renderSummary(); renderFilters(); renderTable();
+      $("alertsContent").setAttribute("aria-busy", "false");
+      $("alertsError").hidden = true;
+      ["alertsSummary", "alertsQueue", "alertsToolbar", "alertsTablePanel"].forEach((id) => $(id).hidden = false);
+    } catch (error) {
+      console.error("Live findings could not update Alerts:", error);
+    }
+  }
   function init() {
     try { setData(); } catch (error) { console.error("Alerts could not load current CSPM findings:", error); showError(); }
     $("alertsPageSize").value = String(state.pageSize);
@@ -188,6 +217,8 @@
     $("alertsDrawerClose").addEventListener("click", closeDrawer); $("alertsBackdrop").addEventListener("click", closeDrawer);
     $("alertsRefresh").addEventListener("click", () => { try { setData(); $("alertsStatus").textContent = "Alerts refreshed from current CSPM findings"; } catch (_) { showError(); } });
     $("alertsRetry").addEventListener("click", () => { try { setData(); } catch (_) { showError(); } });
+    window.addEventListener("cspm:notifications", (event) => renderLiveNotifications(event.detail || {}));
+    if (window.CSPMNotificationState) renderLiveNotifications(window.CSPMNotificationState);
     $("alertsPageSize").addEventListener("change", (event) => { state.pageSize = [20, 50, 100].includes(Number(event.target.value)) ? Number(event.target.value) : 20; window.CSPMSettings?.saveCSPMSettings?.({ tablePageSize: state.pageSize }); state.page = 1; renderTable(); });
     $("alertsPrev").addEventListener("click", () => { state.page = Math.max(1, state.page - 1); renderTable(); }); $("alertsNext").addEventListener("click", () => { state.page++; renderTable(); });
     document.addEventListener("keydown", (event) => {

@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 scan_results/
+research papers/
 
 # JavaScript dependencies and generated archives
 node_modules/
@@ -17,6 +18,7 @@ venv/
 # Environment variables / secrets
 .env
 .env.*
+!.env.example
 *.pem
 
 # AWS credentials
@@ -29,11 +31,3 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
-
-
-# --- Shravan's IAM Scanner Exclusions ---
-__pycache__/
-*.pyc
-.env
-.venv/
-venv/

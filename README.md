@@ -67,68 +67,25 @@ Current capabilities:
 
 ```text
 intelligent-multicloud-cspm/
-│
-├── network_scanner/
-│   ├── __init__.py
-│   ├── scanner.py
-│   ├── aws_client.py
-│   │
-│   ├── integrations/
-│   │   ├── __init__.py
-│   │   └── dashboard.py
-│   │
-│   ├── rules/
-│   │   ├── __init__.py
-│   │   ├── ssh.py
-│   │   ├── rdp.py
-│   │   ├── unrestricted.py
-│   │   ├── port_range.py
-│   │   └── database_ports.py
-│   │
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── finding.py
-│   │
-│   └── tests/
-│       ├── test_rules.py
-│       └── test_integration.py
-│
-├── iam-scanner/
-│   └── scanner.py
-│
-├── data_scanner/
-│   ├── scanner.py
-│   ├── aws_client.py
-│   ├── rules/
-│   │   └── s3.py
-│   └── tests/
-│       └── test_s3_rules.py
-│
+├── backend/                 # API, authentication, cloud connections, and tests
+├── network_scanner/         # Multi-provider network inventory and analysis
+├── data_scanner/            # Data-security scanner and rules
+├── iam-scanner/             # IAM scanner
 ├── Dashboard/
-│   ├── README.md
-│   └── code/
-│       ├── integration-config.js
-│       └── integration-loader.js
-│
-├── backend/
-│   ├── server.py
-│   ├── iam_service.py
-│   └── tests/
-│       ├── test_iam_service.py
-│       └── test_scanner.py
-│
-├── data_scanner/
-│   ├── scanner.py
-│   ├── aws_client.py
-│   ├── rules/
-│   │   └── s3.py
-│   └── tests/
-│       └── test_s3_rules.py
-│
+│   ├── code/                # Dashboard pages, styles, and client-side scripts
+│   └── README.md
+├── cloud_credentials.py     # Shared AWS session creation
+├── start-dashboard.*        # Windows dashboard launchers
+├── stop-dashboard.*         # Windows dashboard shutdown launchers
 ├── requirements.txt
-├── .gitignore
+├── .env.example             # OIDC settings template; copy to ignored .env
 └── README.md
 ```
+
+The root also contains the ML notebooks, their sample dataset/package, and a
+project handoff PDF. Dashboard logs, scan results, Python environments,
+dependency caches, and local `.env` files are generated/local-only and excluded
+by `.gitignore`.
 
 ## Finding Structure
 
@@ -210,11 +167,101 @@ UI responsibilities separate while the findings API is being developed.
 
 ## Quick-start dashboard
 
+The dashboard uses OIDC Authorization Code flow with PKCE. Configure an OIDC
+application with this callback URL:
+
+```text
+http://127.0.0.1:8765/auth/callback
+```
+
+Set the issuer, client ID, and client secret in the process environment before
+starting the app. For example, in PowerShell:
+
+```powershell
+$env:OIDC_ISSUER = "https://your-provider.example/"
+$env:OIDC_CLIENT_ID = "your-client-id"
+$env:OIDC_CLIENT_SECRET = "your-client-secret"
+$env:OIDC_REDIRECT_URI = "http://127.0.0.1:8765/auth/callback"
+$env:CSPM_DASHBOARD_URL = "http://127.0.0.1:8000"
+```
+
+For a double-click launch from Windows Explorer, copy `.env.example` to `.env`
+in the project root and replace the placeholder values. The launcher reads only
+the OIDC/dashboard settings from this file; process environment variables take
+precedence. `.env` is ignored by Git and must not be committed. Stop and restart
+the dashboard after changing the file.
+
+For an identity provider that requires client credentials in the token request
+body, set `OIDC_TOKEN_AUTH_METHOD` to `client_secret_post`; the default is
+`client_secret_basic`. Never commit the client secret. The backend verifies
+the OIDC issuer, audience, nonce, expiration, and signature, and keeps session
+tokens in HttpOnly cookies and server memory.
+
 On Windows, double-click [`start-dashboard.bat`](./start-dashboard.bat). It
-starts the local dashboard and API servers if they are not already running,
-then opens the dashboard at
-`http://127.0.0.1:8000/code/index.html`. Double-click
+starts the authenticated dashboard and API together, then opens the sign-in
+page at `http://127.0.0.1:8000/code/login.html`. Do not start a separate
+`http.server`; it cannot enforce the dashboard access gate. Double-click
 [`stop-dashboard.bat`](./stop-dashboard.bat) when you are finished.
+
+Each OIDC identity has separate cloud-scope configuration, scan status, and
+result files under a directory named by a hash of the issuer and subject. AWS
+can use the server's SDK profile/credential chain or direct access-key entry;
+Azure uses `DefaultAzureCredential`, and GCP uses Application Default
+Credentials. OIDC sign-in does not exchange an identity-provider token for
+cloud credentials. In a shared deployment, restrict backend identities and
+permissions accordingly.
+
+After signing in, open **Settings → Cloud Connections**:
+
+- **AWS:** sign in with AWS CLI/SSO (`aws sso login` for an SSO profile), then
+  choose **Detect AWS account**. The default SDK credential chain is used unless
+  a profile or role is specified under **Advanced**. You can also save directly;
+  the save action verifies the account. Alternatively, select **Enter access
+  keys directly** and enter an active, matching access-key pair for a dedicated
+  read-only IAM user. This form does not support temporary credentials that
+  require a session token; use AWS CLI or SDK credentials for those.
+  Direct keys are held in backend process memory for up to eight hours, and are
+  cleared on logout or backend restart; only non-secret scope metadata is saved.
+  Static IAM keys are not recommended for shared or hosted deployments.
+- **Azure:** run `az login`, choose **Find subscriptions**, and select the
+  subscription to scan.
+- **Google Cloud:** run `gcloud auth application-default login`, set the
+  intended project with `gcloud config set project <project-id>` if needed, and
+  choose **Detect Google Cloud project**.
+
+If AWS reports `InvalidClientTokenId` for direct entry, confirm the Access Key
+ID and Secret Access Key are an active matching IAM key pair. Do not enter an
+AWS console password, Google sign-in credentials, or temporary STS/SSO keys
+(which also require a session token). For CLI/SDK credentials, verify the same
+identity with `aws sts get-caller-identity` (add `--profile <profile>` for a
+named profile). Refresh an AWS SSO session with `aws sso login --profile
+<profile>`, or update the local profile credentials. When using the default
+credential chain, check that stale AWS credential environment variables are
+not overriding the profile.
+Never paste cloud keys into the dashboard or chat.
+
+Confirm the auto-filled connection label and choose **Test and save connection**.
+The app saves the scope only after the provider check succeeds. AWS checks the
+caller identity and, if configured, access to the Security Hub event queue;
+Azure checks subscription access; Google Cloud checks network-list access.
+Individual scans can still require additional read permissions, listed below.
+Direct AWS keys are sent only to the loopback API, never returned to the page or
+written to disk. Do not paste credentials into chat, source files, or logs.
+
+For live notifications, optionally add a **Security Hub EventBridge SQS queue
+URL** under AWS **Advanced**. In AWS, enable Security Hub, create an EventBridge
+rule for Security Hub Findings events, and target that SQS queue. Its queue
+policy must allow `events.amazonaws.com` to send messages from your rule.
+The configured AWS identity needs `sqs:GetQueueAttributes`,
+`sqs:ReceiveMessage`, and `sqs:DeleteMessage` on the queue. The dashboard reads
+and deletes received messages after processing them.
+
+On sign-in, users without a saved cloud connection land on the Cloud
+Connections setup. They can connect a provider first or choose **Explore sample
+dashboard**. Demo mode is clearly labeled; its bundled findings are not from
+the user's cloud. After a connection is saved, the dashboard explains that live
+results appear only after scans run and unscanned areas may still contain
+sample findings.
 
 Start the local API from the repository root:
 
@@ -222,11 +269,12 @@ Start the local API from the repository root:
 & .venv\Scripts\python.exe -m backend.server
 ```
 
-Serve `Dashboard/code` from `http://localhost:8000`, open `iam.html`, and
-select **Run IAM scan**. The backend binds to `127.0.0.1:8765`, uses boto3's
-standard AWS credential chain, and requires only the read operations used by
-the scanner: `iam:ListUsers`, `iam:ListMFADevices`, `iam:ListAccessKeys`, and
-`iam:GetAccessKeyLastUsed`.
+After signing in, connect AWS in **Settings → Cloud Connections**, then select
+**Run IAM scan**. The backend binds to `127.0.0.1:8765` and uses the saved CLI
+profile or in-memory direct AWS credentials. The IAM scan requires only the
+read operations used by the scanner: `iam:ListUsers`,
+`iam:ListMFADevices`, `iam:ListAccessKeys`, `iam:GetAccessKeyLastUsed`, and
+`iam:ListAttachedUserPolicies`.
 
 Attach a read-only policy containing these actions to the identity used by
 the scanner, for example:
@@ -241,7 +289,8 @@ the scanner, for example:
         "iam:ListUsers",
         "iam:ListMFADevices",
         "iam:ListAccessKeys",
-        "iam:GetAccessKeyLastUsed"
+        "iam:GetAccessKeyLastUsed",
+        "iam:ListAttachedUserPolicies"
       ],
       "Resource": "*"
     }
@@ -252,15 +301,51 @@ the scanner, for example:
 The scanner does not create or modify IAM resources. The policy must be
 attached by an AWS administrator; the scanner cannot grant itself access.
 
-The Network Security page uses the same backend. Enter an AWS CLI profile
-name and optional region, then select **Run network scan**. The network
-scanner uses the selected profile to create an EC2 client and requires
-`ec2:DescribeSecurityGroups`. Results are stored separately in
-`scan_results/latest_network_scan.json` and replace only live Network records
-in the shared dashboard collection.
+The Network Security page uses the same backend. Connect the selected provider
+in **Settings → Cloud Connections**, then choose AWS, Azure, GCP, or all
+connected providers and select **Run network scan**. An organization ID can also be supplied to include
+organization-level hierarchical firewall policies. The provider SDKs are
+listed in `requirements.txt`. Use read-only cloud identities.
 
-The Data & Compliance page uses the same profile and region inputs. Select
-**Run data scan** to scan S3 bucket ACL and bucket-policy exposure, Public
+The Dashboard's **Scan all resources** action runs AWS IAM and data scans when
+AWS is connected, plus a network scan across all configured providers. It
+refreshes the Dashboard with successful scan results; network access or
+coverage errors are reported without discarding previous results.
+
+The Findings Trend chart displays a rolling 30-day or 12-week view. If the
+current findings contain fewer than two dated periods, it shows a clearly
+labeled illustrative sample curve; those synthetic counts are for visualization
+only and are not cloud findings or scan history.
+
+While the backend is running, authenticated users with active sessions are
+rescanned every five minutes. The shared notification bell polls every 30
+seconds while a dashboard page is open; the Alerts page shows recent scheduled
+scan notifications and configured AWS Security Hub events. Browser/dashboard
+notifications require the local dashboard to remain open, and scheduled scans
+stop when the backend process stops.
+
+The scanner inventories compute, virtual networks, subnets, routes, gateways,
+public IPs, firewall rules, and supported load-balancer entry points. It
+calculates exposure from cloud configuration only and never sends traffic to
+scanned addresses. AWS needs EC2 describe permissions for VPCs, subnets,
+route tables, security groups, network ACLs, instances, interfaces, addresses,
+internet/NAT gateways, and peerings; ELBv2 `DescribeLoadBalancers` enables
+load-balancer inventory. Azure needs read access to Compute VMs and the
+Network interfaces, public IPs, VNets, route tables, NSGs, firewalls, load
+balancers, application gateways, and virtual network gateways it scans. GCP
+needs read access to Compute instances, networks, subnets, routes, firewall
+rules, addresses, forwarding rules, and routers. Scans with some unavailable
+providers or services are marked partial and preserve the error/coverage
+details instead of treating missing data as a clean assessment.
+
+Results and aggregate resource/exposure/severity metrics are stored in
+`scan_results/latest_network_scan.json` and replace only live Network records
+in the shared dashboard collection. The displayed CIS-aligned score covers
+only the network checks implemented by this scanner; it is not a full CIS
+AWS, Azure, or GCP benchmark assessment.
+
+The Data & Compliance page uses the saved AWS connection. Select **Run data
+scan** to scan S3 bucket ACL and bucket-policy exposure, Public
 Access Block context, and default encryption. The data scanner requires these
 read-only permissions:
 `s3:ListAllMyBuckets`, `s3:GetBucketAcl`, `s3:GetBucketPolicyStatus`,

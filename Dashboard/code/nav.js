@@ -12,9 +12,10 @@
     policies: icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>'),
     reports: icon('<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/>'),
     alerts: icon('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4"/>'),
-    settings: icon('<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5v.2a2 2 0 1 1-4 0V19a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3.8a2 2 0 1 1 0-4H4a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3.2a2 2 0 1 1 4 0V4a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1h.2a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1.2Z"/>'),
+    settings: icon('<circle cx="12" cy="12" r="3"/><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.07-.94l2.03-1.58c.18-.14.23-.39.12-.59l-1.92-3.32c-.12-.21-.36-.29-.58-.21l-2.39.96c-.5-.38-1.03-.69-1.62-.94L14.4 2.85c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.44.17-.48.41L9.24 5.38c-.59.25-1.12.57-1.62.94l-2.39-.96c-.22-.08-.46 0-.58.21L2.73 8.89c-.12.21-.06.46.12.59l2.03 1.58c-.05.31-.08.63-.08.95s.03.64.08.95l-2.03 1.58c-.18.14-.23.39-.12.59l1.92 3.32c.12.21.36.29.58.21l2.39-.96c.5.38 1.03.69 1.62.94l.36 2.53c.04.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.53c.59-.25 1.12-.57 1.62-.94l2.39.96c.22.08.46 0 .58-.21l1.92-3.32c.12-.21.06-.46-.12-.59L19.14 12.94z"/>'),
     iam: icon('<circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>'),
     network: icon('<circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 11 10-5M7 13l10 5"/>'),
+    scan: icon('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/><path d="M12 7v2M12 15v2M7 12h2M15 12h2"/>'),
     data: icon('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'),
     ai: icon('<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/>'),
     total: icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M8 9h8M8 12h8M8 15h5"/>'),
@@ -30,6 +31,7 @@
     moon: icon('<path d="M20.9 13A8.5 8.5 0 0 1 11 3.1 8.5 8.5 0 1 0 20.9 13Z"/>'),
     sun: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
     reset: icon('<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/>'),
+    logout: icon('<path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>'),
     upload: icon('<path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 16v4h16v-4"/>'),
     search: icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),
     filter: icon('<path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/>'),
@@ -91,13 +93,14 @@
     const theme = VALID_THEMES.includes(mode) ? mode : getCSPMSettings().theme;
     const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     const dark = theme === 'dark' || (theme === 'system' && Boolean(media?.matches));
-    document.body.classList.toggle('dark-mode', dark);
+    if (document.body) document.body.classList.toggle('dark-mode', dark);
     document.documentElement.dataset.cspmTheme = theme;
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     document.querySelectorAll('#themeToggle').forEach((button) => {
       button.innerHTML = (dark ? icons.sun : icons.moon) + `<span>${dark ? 'Light' : 'Dark'}</span>`;
       button.setAttribute('aria-label', `Current theme ${theme}; toggle light and dark appearance`);
     });
+    updateDockThemeIcon(dark);
     if (!systemThemeListenerInstalled && media) {
       const listener = () => { if (getCSPMSettings().theme === 'system') applyCSPMTheme('system'); };
       if (media.addEventListener) media.addEventListener('change', listener);
@@ -105,6 +108,10 @@
       systemThemeListenerInstalled = true;
     }
     return theme;
+  }
+  function updateDockThemeIcon(dark) {
+    const dockThemeIcon = document.querySelector('#dockThemeBtn .nav-label > svg');
+    if (dockThemeIcon) dockThemeIcon.outerHTML = dark ? icons.sun : icons.moon;
   }
   function resetCSPMSettings() {
     try {
@@ -124,58 +131,282 @@
     return true;
   }
   window.CSPMSettings = Object.freeze({ getCSPMSettings, saveCSPMSettings, resetCSPMSettings, applyCSPMTheme });
+  applyCSPMTheme(getCSPMSettings().theme);
 
   const comingSoon = (name, iconName) => `
     <div class="nav-item nav-soon" aria-disabled="true" title="${name} - coming soon">
       <span class="nav-label">${icons[iconName]} ${name}</span><span class="soon-badge">Soon</span>
     </div>`;
 
+  function renderCloudDataNotice() {
+    const main = document.querySelector('.main');
+    if (!main || main.querySelector('.cloud-data-banner')) return;
+
+    const dismissedKey = 'cspm-cloud-connection-banner-dismissed';
+    let dismissed = false;
+    try { dismissed = localStorage.getItem(dismissedKey) === 'true'; } catch (_) {}
+
+    const banner = document.createElement('section');
+    banner.className = 'cloud-data-banner';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+    banner.dataset.state = 'loading';
+    banner.hidden = dismissed;
+    banner.innerHTML = `<span class="cloud-data-banner-icon">${icons.cloud}</span><div class="cloud-data-banner-copy"><strong>Checking cloud connection</strong><p>Verifying whether this workspace has live cloud data.</p></div>`;
+    main.insertBefore(banner, main.firstChild);
+
+    const renderState = (state, title, description, links) => {
+      if (state === 'connected' && dismissed) {
+        banner.remove();
+        return;
+      }
+      banner.hidden = false;
+      banner.dataset.state = state;
+      const dismissButton = state === 'connected'
+        ? `<button class="cloud-data-banner-close" type="button" aria-label="Dismiss cloud connection notice" title="Dismiss">${icons.close}</button>`
+        : '';
+      banner.innerHTML = `<span class="cloud-data-banner-icon">${icons[state === 'demo' ? 'info' : 'cloud']}</span><div class="cloud-data-banner-copy"><strong>${title}</strong><p>${description}</p></div><div class="cloud-data-banner-actions">${links}</div>${dismissButton}`;
+      const closeButton = banner.querySelector('.cloud-data-banner-close');
+      if (closeButton) {
+        closeButton.addEventListener('click', () => {
+          dismissed = true;
+          try { localStorage.setItem(dismissedKey, 'true'); } catch (_) {}
+          banner.remove();
+        });
+      } else if (state === 'demo') {
+        try { localStorage.removeItem(dismissedKey); } catch (_) {}
+      }
+    };
+
+    const apiOrigin = new URL(window.location.origin);
+    apiOrigin.port = '8765';
+    fetch(new URL('/api/auth/cloud-config', apiOrigin), {
+      credentials: 'include',
+      cache: 'no-store'
+    }).then((response) => {
+      if (!response.ok) throw new Error('Cloud connection status unavailable');
+      return response.json();
+    }).then((result) => {
+      const configurations = result && result.configurations;
+      const connected = configurations && typeof configurations === 'object' &&
+        !Array.isArray(configurations) && Object.keys(configurations).length > 0;
+      if (!connected) {
+        renderState(
+          'demo',
+          'Demo mode — no cloud account connected',
+          'Example findings may appear, but none are verified against your cloud until you connect and scan an environment.',
+          '<a class="cloud-data-banner-primary" href="settings.html#cloud-connections">Connect a cloud account</a><a href="index.html">Explore the sample dashboard</a>'
+        );
+        return;
+      }
+      renderState(
+        'connected',
+        'Cloud connection configured',
+        'Run scans to populate live results for each area; unscanned areas may still contain sample findings.',
+        '<a class="cloud-data-banner-primary" href="network.html">Run a network scan</a><a href="settings.html#cloud-connections">Manage connections</a>'
+      );
+    }).catch(() => {
+      renderState(
+        'error',
+        'Cloud connection status could not be checked',
+        'Treat displayed findings as sample data until the backend can confirm your cloud setup.',
+        '<a class="cloud-data-banner-primary" href="settings.html#cloud-connections">Check cloud connections</a>'
+      );
+    });
+  }
+
   const sidebarMarkup = `
     <a href="index.html" class="sidebar-header" aria-label="CSPM Dashboard home">
-      <div class="logo-mark" aria-hidden="true"><img class="logo-image" src="../assets/cspm dark logo.png" alt=""></div>
-      <div><div class="logo-title">CSPM</div><div class="logo-sub">Intelligent Multi-Cloud</div></div>
+      <div class="logo-mark" aria-hidden="true" style="background:linear-gradient(135deg,#A32B4E 0%,#9E2A4B 60%,#7B1E3A 100%);border:1px solid rgba(255,255,255,0.28);box-shadow:0 6px 20px rgba(158,42,75,0.45);border-radius:12px;"><svg viewBox="0 0 32 32" width="22" height="22" fill="none" aria-hidden="true"><path d="M16 3L5 7.5V15.2C5 22.1 9.7 27.6 16 29.5C22.3 27.6 27 22.1 27 15.2V7.5L16 3Z" fill="rgba(255,255,255,0.14)" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/><path d="M11.5 16.5L14.5 19.5L21 12.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="logo-copy"><div class="logo-title">IMCSPM</div><div class="logo-sub">Intelligent Multi-Cloud</div></div>
     </a>
     <nav class="sidebar-nav" id="sidebarNav" aria-label="Primary navigation">
       <div class="nav-section-label">Overview</div>
-      <a href="index.html" class="nav-item nav-link" data-path="index.html"><span class="nav-label">${icons.dashboard} Dashboard</span></a>
-      <a href="executive-summary.html" class="nav-item nav-link" data-path="executive-summary.html"><span class="nav-label">${icons.executive} Executive Summary</span></a>
+      <a href="index.html" class="nav-item nav-link" data-path="index.html" data-tooltip="Dashboard" title="Dashboard"><span class="nav-label">${icons.dashboard}<span class="nav-text">Dashboard</span></span></a>
+      <a href="executive-summary.html" class="nav-item nav-link" data-path="executive-summary.html" data-tooltip="Executive Summary" title="Executive Summary"><span class="nav-label">${icons.executive}<span class="nav-text">Executive Summary</span></span></a>
       <div class="nav-divider" role="separator"></div>
       <div class="nav-section-label">Security</div>
-      <a href="findings.html" class="nav-item nav-link" data-path="findings.html"><span class="nav-label">${icons.findings} Findings</span></a>
-      <a href="inventory.html" class="nav-item nav-link" data-path="inventory.html"><span class="nav-label">${icons.inventory} Inventory</span></a>
-      <a href="compliance.html" class="nav-item nav-link" data-path="compliance.html"><span class="nav-label">${icons.compliance} Compliance</span></a>
-      <a href="cloud-security.html" class="nav-item nav-link" data-path="cloud-security.html"><span class="nav-label">${icons.cloudSecurity} Cloud Security</span></a>
-      <a href="policies.html" class="nav-item nav-link" data-path="policies.html"><span class="nav-label">${icons.policies} Policies</span></a>
-      <a href="reports.html" class="nav-item nav-link" data-path="reports.html"><span class="nav-label">${icons.reports} Reports</span></a>
-      <a href="alerts.html" class="nav-item nav-link" data-path="alerts.html"><span class="nav-label">${icons.alerts} Alerts</span></a>
+      <a href="findings.html" class="nav-item nav-link" data-path="findings.html" data-tooltip="Findings" title="Findings"><span class="nav-label">${icons.findings}<span class="nav-text">Findings</span></span></a>
+      <a href="inventory.html" class="nav-item nav-link" data-path="inventory.html" data-tooltip="Inventory" title="Inventory"><span class="nav-label">${icons.inventory}<span class="nav-text">Inventory</span></span></a>
+      <a href="compliance.html" class="nav-item nav-link" data-path="compliance.html" data-tooltip="Compliance" title="Compliance"><span class="nav-label">${icons.compliance}<span class="nav-text">Compliance</span></span></a>
+      <a href="cloud-security.html" class="nav-item nav-link" data-path="cloud-security.html" data-tooltip="Cloud Security" title="Cloud Security"><span class="nav-label">${icons.cloudSecurity}<span class="nav-text">Cloud Security</span></span></a>
+      <a href="policies.html" class="nav-item nav-link" data-path="policies.html" data-tooltip="Policies" title="Policies"><span class="nav-label">${icons.policies}<span class="nav-text">Policies</span></span></a>
+      <a href="reports.html" class="nav-item nav-link" data-path="reports.html" data-tooltip="Reports" title="Reports"><span class="nav-label">${icons.reports}<span class="nav-text">Reports</span></span></a>
+      <a href="alerts.html" class="nav-item nav-link" data-path="alerts.html" data-tooltip="Alerts" title="Alerts"><span class="nav-label">${icons.alerts}<span class="nav-text">Alerts</span></span></a>
       <div class="nav-divider" role="separator"></div>
       <div class="nav-group" id="navGroupDomains">
-        <button class="nav-group-header" type="button" aria-expanded="false" aria-controls="domainsSubnav">
-          <span class="nav-label">Security Domains</span><span class="nav-group-icon">${icons.chevronDown}</span>
+        <button class="nav-group-header" type="button" aria-expanded="false" aria-controls="domainsSubnav" data-tooltip="Security Domains" title="Security Domains">
+          <span class="nav-label">${icons.cloud}<span class="nav-text">Security Domains</span></span><span class="nav-group-icon">${icons.chevronDown}</span>
         </button>
         <div class="nav-group-children" id="domainsSubnav">
-          <a href="iam.html" class="nav-item nav-link nav-child" data-path="iam.html"><span class="nav-label">${icons.iam} IAM Security</span></a>
-          <a href="network.html" class="nav-item nav-link nav-child" data-path="network.html"><span class="nav-label">${icons.network} Network Security</span></a>
-          <a href="data.html" class="nav-item nav-link nav-child" data-path="data.html"><span class="nav-label">${icons.data} Data &amp; Compliance</span></a>
-          <a href="ai.html" class="nav-item nav-link nav-child" data-path="ai.html"><span class="nav-label">${icons.ai} AI Intelligence</span></a>
+          <a href="iam.html" class="nav-item nav-link nav-child" data-path="iam.html" data-tooltip="IAM Security" title="IAM Security"><span class="nav-label">${icons.iam}<span class="nav-text">IAM Security</span></span></a>
+          <a href="network.html" class="nav-item nav-link nav-child" data-path="network.html" data-tooltip="Network Security" title="Network Security"><span class="nav-label">${icons.network}<span class="nav-text">Network Security</span></span></a>
+          <a href="data.html" class="nav-item nav-link nav-child" data-path="data.html" data-tooltip="Data & Compliance" title="Data & Compliance"><span class="nav-label">${icons.data}<span class="nav-text">Data &amp; Compliance</span></span></a>
+          <a href="ai.html" class="nav-item nav-link nav-child" data-path="ai.html" data-tooltip="AI Intelligence" title="AI Intelligence"><span class="nav-label">${icons.ai}<span class="nav-text">AI Intelligence</span></span></a>
         </div>
       </div>
-      <div class="nav-divider" role="separator"></div>
-      <div class="nav-section-label">System</div>
-      <a href="settings.html" class="nav-item nav-link" data-path="settings.html"><span class="nav-label">${icons.settings} Settings</span></a>
     </nav>
     <div class="sidebar-footer">
-      <div class="sidebar-user" aria-label="Admin User, Security Ops">
-        <div class="user-avatar">${icons.iam}</div>
-        <div class="user-info"><div class="user-name">Admin User</div><div class="user-role">Security Ops</div></div>
+      <div class="sidebar-utility" role="group" aria-label="System tools">
+        <button type="button" id="dockSearchBtn" class="nav-item nav-link dock-util-btn" data-tooltip="Search (/)" title="Focus search (/)"><span class="nav-label">${icons.search}<span class="nav-text">Search</span></span></button>
+        <button type="button" id="dockThemeBtn" class="nav-item nav-link dock-util-btn" data-tooltip="Toggle Theme (T)" title="Toggle theme (T)"><span class="nav-label">${icons.sun}<span class="nav-text">Theme</span></span></button>
+        <a href="settings.html" class="nav-item nav-link" data-path="settings.html" data-tooltip="Settings" title="Settings"><span class="nav-label">${icons.settings}<span class="nav-text">Settings</span></span></a>
       </div>
+      <details class="sidebar-account" id="sidebarAccount">
+        <summary class="sidebar-user" aria-label="Profile menu for Admin User" title="Profile">
+          <div class="user-avatar">${icons.iam}</div>
+          <div class="user-info"><div class="user-name">Admin User</div><div class="user-role">Security Ops</div></div>
+        </summary>
+        <div class="sidebar-profile-menu">
+          <button id="logoutBtn" class="sidebar-logout" type="button"><span aria-hidden="true">${icons.logout}</span><span class="sidebar-logout-label">Log out</span></button>
+          <span id="logoutStatus" class="sidebar-logout-status" role="status" aria-live="polite"></span>
+        </div>
+      </details>
     </div>`;
 
+  async function logout(button, status) {
+    button.disabled = true;
+    status.textContent = 'Signing out...';
+    status.dataset.state = 'loading';
+    try {
+      const apiOrigin = new URL(window.location.origin);
+      apiOrigin.port = '8765';
+      const response = await fetch(new URL('/auth/logout', apiOrigin), {
+        method: 'POST',
+        credentials: 'include'
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Logout request failed.');
+      window.location.replace('/code/login.html');
+    } catch (error) {
+      button.disabled = false;
+      status.textContent = error instanceof Error ? error.message : 'Unable to log out. Please try again.';
+      status.dataset.state = 'error';
+    }
+  }
+
+  window.CSPMAuth = Object.freeze({ logout });
+
+  function initializeNotificationCenter() {
+    const actions = document.querySelector('.topbar-actions');
+    if (!actions || actions.querySelector('#notificationCenter')) return;
+    const center = document.createElement('div');
+    center.id = 'notificationCenter';
+    center.className = 'notification-center';
+    center.innerHTML = `
+      <button id="notificationBell" class="icon-btn notification-bell" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel" title="Notifications">
+        ${icons.notifications}<span class="notification-badge" id="notificationBadge" hidden></span>
+      </button>
+      <section id="notificationPanel" class="notification-panel" aria-label="Recent notifications" hidden>
+        <div class="notification-panel-head"><strong>Notifications</strong><span id="notificationUnread"></span></div>
+        <p class="notification-event-status" id="notificationEventStatus" hidden></p>
+        <ul id="notificationList" class="notification-list"><li class="notification-empty">Checking for updates…</li></ul>
+        <a class="notification-view-all" href="alerts.html">View Alerts</a>
+      </section>`;
+    actions.insertBefore(center, actions.firstChild);
+    const bell = center.querySelector('#notificationBell');
+    const panel = center.querySelector('#notificationPanel');
+    const list = center.querySelector('#notificationList');
+    let latest = [];
+    let requestInFlight = false;
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+    const formatDate = (value) => {
+      if (!value) return 'Just now';
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+    };
+    const render = (payload) => {
+      window.CSPMNotificationState = payload;
+      latest = Array.isArray(payload.notifications) ? payload.notifications : [];
+      const unread = Number(payload.unread_count) || 0;
+      const badge = center.querySelector('#notificationBadge');
+      badge.hidden = unread === 0;
+      badge.textContent = unread > 99 ? '99+' : String(unread);
+      center.querySelector('#notificationUnread').textContent = unread ? `${unread} unread` : 'All caught up';
+      const status = center.querySelector('#notificationEventStatus');
+      status.hidden = !payload.event_error;
+      status.textContent = payload.event_error || '';
+      list.innerHTML = latest.length ? latest.slice(0, 8).map((notification) => `
+        <li class="notification-item${notification.read ? '' : ' is-unread'}">
+          <a href="alerts.html">
+            <span class="notification-item-title">${escapeHtml(notification.title || 'Security notification')}</span>
+            <span class="notification-item-meta">${escapeHtml(notification.source || 'CSPM')} · ${escapeHtml(notification.severity || '')} · ${escapeHtml(formatDate(notification.detected_at))}</span>
+          </a>
+        </li>`).join('') : '<li class="notification-empty">No notifications yet. New scan findings and AWS Security Hub events will appear here.</li>';
+      window.dispatchEvent(new CustomEvent('cspm:notifications', { detail: payload }));
+    };
+    const poll = async () => {
+      if (requestInFlight || document.hidden) return;
+      requestInFlight = true;
+      try {
+        const response = await fetch('/api/notifications', { credentials: 'include' });
+        if (!response.ok) throw new Error(`Notification request failed (${response.status}).`);
+        render(await response.json());
+        center.title = 'Notifications';
+      } catch (error) {
+        const status = center.querySelector('#notificationEventStatus');
+        status.hidden = false;
+        status.textContent = error instanceof Error ? error.message : 'Notifications could not be refreshed.';
+        center.title = 'Notifications could not be refreshed.';
+        console.error('Notifications could not be refreshed:', error);
+      } finally {
+        requestInFlight = false;
+      }
+    };
+    const setOpen = (open) => {
+      panel.hidden = !open;
+      bell.setAttribute('aria-expanded', String(open));
+    };
+    bell.addEventListener('click', async () => {
+      const opening = panel.hidden;
+      setOpen(opening);
+      if (opening && latest.some((item) => !item.read)) {
+        try {
+          const response = await fetch('/api/notifications/read', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+          });
+          if (!response.ok) throw new Error(`Could not mark notifications read (${response.status}).`);
+          await poll();
+        } catch (error) {
+          const status = center.querySelector('#notificationEventStatus');
+          status.hidden = false;
+          status.textContent = error instanceof Error ? error.message : 'Notifications could not be marked as read.';
+          console.error('Notifications could not be marked as read:', error);
+        }
+      }
+    });
+    document.addEventListener('click', (event) => {
+      if (!center.contains(event.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !panel.hidden) {
+        setOpen(false);
+        bell.focus();
+      }
+    });
+    poll();
+    window.setInterval(poll, 30000);
+  }
+
   function renderNavigation() {
+    applyCSPMTheme(getCSPMSettings().theme);
+    initializeNotificationCenter();
     const sidebar = document.getElementById('appSidebar');
     if (!sidebar || sidebar.dataset.ready) return;
     sidebar.dataset.ready = 'true';
     sidebar.innerHTML = sidebarMarkup;
+    updateDockThemeIcon(document.body.classList.contains('dark-mode'));
+
+    sidebar.classList.add('sidebar-hover-rail');
+    const logoutButton = sidebar.querySelector('#logoutBtn');
+    const logoutStatus = sidebar.querySelector('#logoutStatus');
+    logoutButton.addEventListener('click', () => logout(logoutButton, logoutStatus));
+
     document.querySelectorAll('[data-cspm-icon]').forEach((target) => {
       const svg = icons[target.dataset.cspmIcon];
       if (svg) target.innerHTML = svg;
@@ -259,7 +490,58 @@
       });
     }
     scrim.addEventListener('click', () => closeDrawer(true));
-    sidebar.querySelectorAll('a.nav-link').forEach((link) => link.addEventListener('click', () => closeDrawer()));
+
+    sidebar.querySelector('#dockSearchBtn').addEventListener('click', () => {
+      const candidates = [
+        document.getElementById('topbarSearchInput'),
+        ...document.querySelectorAll('input[type="search"], input[placeholder*="search" i]')
+      ];
+      const searchInput = candidates.find((input) => {
+        if (!input || input.disabled || input.closest('[hidden], [inert]') || input.getClientRects().length === 0) return false;
+        const style = window.getComputedStyle(input);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      });
+
+      closeDrawer();
+      if (searchInput) searchInput.focus();
+      else window.location.href = 'index.html#topbarSearchInput';
+    });
+
+    sidebar.querySelector('#dockThemeBtn').addEventListener('click', () => {
+      closeDrawer();
+      const theme = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
+      window.CSPMSettings.saveCSPMSettings({ theme });
+      window.CSPMSettings.applyCSPMTheme(theme);
+    });
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sidebar.querySelectorAll('a.nav-link').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        closeDrawer();
+        const href = link.getAttribute('href');
+        if (
+          reducedMotion ||
+          !href ||
+          href.startsWith('#') ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          link.dataset.path === currentPath
+        ) {
+          return;
+        }
+        const mainContent = document.querySelector('.main > .content');
+        if (mainContent) {
+          event.preventDefault();
+          mainContent.classList.add('page-exiting');
+          window.setTimeout(() => { window.location.href = href; }, 160);
+        }
+      });
+    });
+
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && sidebar.classList.contains('is-open')) closeDrawer(true);
       if (event.key === 'Tab' && sidebar.classList.contains('is-open') && window.innerWidth <= 768) {
@@ -276,9 +558,94 @@
     });
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', renderNavigation, { once: true });
-  } else {
+  function initializeNavigation() {
     renderNavigation();
+    renderCloudDataNotice();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeNavigation, { once: true });
+  } else {
+    initializeNavigation();
+  }
+})();
+
+
+// Universal 60fps scroll-reveal choreography across all dashboard pages
+(function initUniversalScrollReveal() {
+  if (typeof window === "undefined" || !("IntersectionObserver" in window)) return;
+  const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (prefersReduced) return;
+
+  const SELECTOR = [
+    ".content > section",
+    ".content > .panel",
+    ".dash-row > .panel",
+    ".data-grid-two > .panel",
+    ".dashboard-kpis > .kpi-card",
+    ".module-list > .module-card",
+    ".ai-preview-grid > .ai-preview-card",
+    ".data-metrics > .data-metric"
+  ].join(", ");
+
+  const observed = new WeakSet();
+  let io = null;
+
+  function revealElement(el, staggerIdx) {
+    if (observed.has(el)) return;
+    observed.add(el);
+
+    const rect = el.getBoundingClientRect();
+    // Above the fold on initial paint: stagger gently on load
+    if (rect.top < window.innerHeight * 0.88 && window.scrollY < 40) {
+      el.style.setProperty("--reveal-delay", `${Math.min(staggerIdx * 55, 220)}ms`);
+      el.classList.add("scroll-reveal");
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => el.classList.add("is-visible"));
+      });
+    } else {
+      // Below the fold: animate smoothly when scrolled into view
+      el.style.setProperty("--reveal-delay", `${Math.min((staggerIdx % 4) * 65, 195)}ms`);
+      el.classList.add("scroll-reveal");
+      io.observe(el);
+    }
+  }
+
+  function scan() {
+    const els = document.querySelectorAll(SELECTOR);
+    els.forEach((el, idx) => revealElement(el, idx));
+  }
+
+  function setup() {
+    io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: "0px 0px -36px 0px" });
+
+    scan();
+
+    // Watch for dynamically rendered KPI / domain cards
+    const content = document.querySelector(".content");
+    if (content && "MutationObserver" in window) {
+      let scheduled = false;
+      const mo = new MutationObserver(() => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(() => {
+          scheduled = false;
+          scan();
+        });
+      });
+      mo.observe(content, { childList: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", setup, { once: true });
+  } else {
+    setup();
   }
 })();

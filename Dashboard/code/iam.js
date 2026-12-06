@@ -6,35 +6,38 @@
 // No build step
 // ============================================================
 
+const iamApiOrigin = new URL(window.location.origin);
+iamApiOrigin.port = "8765";
+const iamApiFetch = (path, options = {}) => fetch(new URL(path, iamApiOrigin), { credentials: "include", ...options });
 
 const SEVERITY_META = {
 
-  CRITICAL: { label: "Critical", color: "#B8323C", bg: "#FCEBED" },
+  CRITICAL: { label: "Critical", color: "var(--critical)", bg: "var(--critical-bg)" },
 
   HIGH: {
     label: "High",
-    color: "#C7402F",
-    bg: "#FBEAE7"
+    color: "var(--high)",
+    bg: "var(--high-bg)"
   },
 
   MEDIUM: {
     label: "Medium",
-    color: "#B4791B",
-    bg: "#FBF1E1"
+    color: "var(--medium)",
+    bg: "var(--medium-bg)"
   },
 
-  LOW: { label: "Low", color: "#3376B8", bg: "#EAF2FB" },
+  LOW: { label: "Low", color: "var(--accent-peach)", bg: "var(--info-bg)" },
 
   INFO: {
     label: "Info",
-    color: "#5B6472",
-    bg: "#EEF0F3"
+    color: "var(--info)",
+    bg: "var(--info-bg)"
   },
 
   PASS: {
     label: "Pass",
-    color: "#2E8B57",
-    bg: "#E7F4EC"
+    color: "var(--pass)",
+    bg: "var(--pass-bg)"
   }
 
 };
@@ -169,7 +172,7 @@ function riskBand(score) {
 
     return {
       label: "Severe",
-      color: "#C7402F"
+      color: "var(--high)"
     };
 
   }
@@ -179,7 +182,7 @@ function riskBand(score) {
 
     return {
       label: "Elevated",
-      color: "#B4791B"
+      color: "var(--medium)"
     };
 
   }
@@ -189,7 +192,7 @@ function riskBand(score) {
 
     return {
       label: "Low",
-      color: "#2E8B57"
+      color: "var(--pass)"
     };
 
   }
@@ -197,7 +200,7 @@ function riskBand(score) {
 
   return {
     label: "—",
-    color: "#94A3B8"
+    color: "var(--muted-light)"
   };
 
 }
@@ -1043,7 +1046,7 @@ function applyLiveIAMResult(payload) {
 
 async function refreshLiveIAMResult() {
   try {
-    const response = await fetch("http://127.0.0.1:8765/api/iam/results", { cache: "no-store" });
+    const response = await iamApiFetch("/api/iam/results", { cache: "no-store" });
     if (!response.ok) return;
     const payload = await response.json();
     if (payload.source === "live-iam-scan") applyLiveIAMResult(payload);
@@ -1058,20 +1061,20 @@ async function runLiveIAMScan() {
   button.setAttribute("aria-busy", "true");
   setLiveScanStatus("IAM scan is running. Waiting for AWS results...");
   try {
-    const response = await fetch("http://127.0.0.1:8765/api/iam/scans", { method: "POST" });
+    const response = await iamApiFetch("/api/iam/scans", { method: "POST" });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "The IAM scan could not be started.");
     let status = payload.status;
     while (status && status.state === "RUNNING") {
       await new Promise(resolve => setTimeout(resolve, 500));
-      const statusResponse = await fetch("http://127.0.0.1:8765/api/iam/status", { cache: "no-store" });
+      const statusResponse = await iamApiFetch("/api/iam/status", { cache: "no-store" });
       const statusPayload = await statusResponse.json();
       status = statusPayload.status;
     }
     if (!status || status.state !== "SUCCEEDED") {
       throw new Error(status?.error || "The IAM scan failed. Previous results were preserved.");
     }
-    const resultResponse = await fetch("http://127.0.0.1:8765/api/iam/results", { cache: "no-store" });
+    const resultResponse = await iamApiFetch("/api/iam/results", { cache: "no-store" });
     const result = await resultResponse.json();
     applyLiveIAMResult(result);
     setLiveScanStatus(`Live IAM scan completed at ${fmtDate(result.completed_at)}. ${result.findings.length} findings recorded.`);

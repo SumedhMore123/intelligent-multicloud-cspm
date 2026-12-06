@@ -23,7 +23,11 @@
         </div>
       </header>
       <main class="content alerts-content" id="alertsContent" aria-busy="true">
-        <div class="alerts-source-note"><span data-cspm-icon="activity" aria-hidden="true"></span><span><strong>Derived from current CSPM findings</strong><span>Eligibility: finding status OPEN and severity Critical, High, or Medium. Alert acknowledgement and resolution state are not available.</span></span><a href="findings.html">Open Findings</a></div>
+        <div class="alerts-source-note"><span data-cspm-icon="activity" aria-hidden="true"></span><span><strong>Live scan and AWS Security Hub notifications</strong><span>Findings refresh every five minutes while the backend is running. AWS-native events require a configured Security Hub EventBridge SQS queue.</span></span><a href="findings.html">Open Findings</a></div>
+        <section class="alerts-live-events panel" aria-label="Recent live notifications">
+          <div class="alerts-live-head"><div><h2>Recent notifications</h2><p>Updates from scheduled scans and AWS Security Hub</p></div><span id="alertsLiveStatus" role="status" aria-live="polite">Waiting for the first update…</span></div>
+          <ul id="alertsLiveList" class="alerts-live-list"><li>No live notifications have been received yet.</li></ul>
+        </section>
         <section class="alerts-summary" id="alertsSummary" aria-label="Alert summary"></section>
         <section class="alerts-queue panel" id="alertsQueue" aria-label="Priority queue"></section>
         <section class="alerts-toolbar panel" aria-label="Search and filter alerts">

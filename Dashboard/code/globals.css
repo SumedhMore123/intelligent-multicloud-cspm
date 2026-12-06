@@ -1,0 +1,171 @@
+/* ============================================================
+   IMCSPM — CLARET DASHBOARD V60 DESIGN SYSTEM
+   Dual-Theme Surface Hierarchy (Frosted Light Default + Translucent Dark)
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-kpi: 16px;
+  --r-lg: 22px;
+  --r-shell: 28px;
+  --r-pill: 9999px;
+
+  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-page: 0.38s;
+  --dur-hover: 0.22s;
+
+  /* Brand Claret */
+  --claret: #882240;
+  --claret-bright: #A32B4E;
+  --claret-badge: #9E2A4B;
+  --claret-deep: #7B1E3A;
+  --accent: #A32B4E;
+  --accent-ink: #882240;
+  --focus-ring: rgba(163, 43, 78, 0.62);
+  --accent-gradient: linear-gradient(135deg, #A32B4E 0%, #882240 100%);
+  --sidebar-gradient: linear-gradient(135deg, rgba(48, 25, 38, 0.90) 0%, rgba(104, 16, 43, 0.84) 100%);
+
+  /* Light Mode (Frosted Alabaster / Blush Glass) */
+  --shell-bg: rgba(255, 250, 252, 0.56);
+  --shell-border: rgba(255, 255, 255, 0.72);
+  --bg-panel: rgba(255, 255, 255, 0.72);
+  --surface: #FFFFFF;
+  --surface-soft: rgba(255, 255, 255, 0.54);
+  --recessed-bg: rgba(255, 245, 247, 0.65);
+
+  --ink-strong: #18181B;
+  --ink: #2A121A;
+  --ink-soft: #4A2832;
+  --muted: #6D5A5E;
+  --muted-light: #9A8489;
+
+  --border: rgba(255, 255, 255, 0.55);
+  --border-soft: rgba(42, 18, 26, 0.08);
+  --border-medium: rgba(42, 18, 26, 0.16);
+  --table-hover: rgba(255, 255, 255, 0.55);
+
+  --sidebar-bg: rgba(68, 44, 52, 0.82);
+  --sidebar-border: rgba(255, 255, 255, 0.18);
+
+  /* High-Contrast Semantic Colors */
+  --critical: #E11D48;
+  --critical-bg: rgba(225, 29, 72, 0.12);
+  --high: #EA580C;
+  --high-bg: rgba(234, 88, 12, 0.12);
+  --medium: #D97706;
+  --medium-bg: rgba(217, 119, 6, 0.12);
+  --pass: #10B981;
+  --pass-bg: rgba(16, 185, 129, 0.14);
+  --low: #10B981;
+  --info: #A32B4E;
+  --info-bg: rgba(163, 43, 78, 0.12);
+
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 16px 36px -22px rgba(42, 18, 26, 0.25);
+  --shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 22px 42px -20px rgba(123, 30, 58, 0.30);
+  --shadow-drop: 0 24px 54px -18px rgba(24, 10, 14, 0.35);
+}
+
+/* ============================================================
+   DARK MODE (DEEP CLARET & ESPRESSO SLATE)
+   ============================================================ */
+body.dark-mode {
+  --accent-ink: #F3A3B8;
+  --focus-ring: rgba(243, 163, 184, 0.78);
+  --dark-tint-start: 48, 25, 38;
+  --dark-tint-end: 104, 16, 43;
+  --dark-canvas-gradient: linear-gradient(135deg, rgba(var(--dark-tint-start), 0.82) 0%, rgba(var(--dark-tint-end), 0.70) 100%);
+  --dark-shell-gradient: linear-gradient(135deg, rgba(var(--dark-tint-start), 0.42) 0%, rgba(var(--dark-tint-end), 0.34) 100%);
+  --dark-panel-gradient: linear-gradient(135deg, rgba(48, 25, 38, 0.68) 0%, rgba(104, 16, 43, 0.58) 100%);
+  --sidebar-gradient: linear-gradient(135deg, rgba(48, 25, 38, 0.68) 0%, rgba(104, 16, 43, 0.58) 100%);
+  --shell-bg: rgba(48, 25, 38, 0.38);
+  --shell-border: rgba(255, 194, 211, 0.20);
+  --bg-panel: rgba(40, 12, 22, 0.62);
+  --surface: rgba(59, 34, 48, 0.72);
+  --surface-soft: rgba(244, 178, 198, 0.10);
+  --recessed-bg: rgba(38, 18, 30, 0.42);
+
+  --ink-strong: #FFF7FA;
+  --ink: #F2E8ED;
+  --ink-soft: #D9C6CF;
+  --muted: #C0A9B3;
+  --muted-light: #967D87;
+
+  --border: rgba(255, 202, 217, 0.15);
+  --border-soft: rgba(255, 202, 217, 0.09);
+  --border-medium: rgba(255, 202, 217, 0.22);
+  --table-hover: rgba(244, 178, 198, 0.08);
+
+  --sidebar-bg: rgba(35, 14, 25, 0.58);
+  --sidebar-border: rgba(255, 194, 211, 0.16);
+
+  --critical: #FB7185;
+  --critical-bg: rgba(251, 113, 133, 0.16);
+  --high: #FB923C;
+  --high-bg: rgba(251, 146, 60, 0.16);
+  --medium: #FACC15;
+  --medium-bg: rgba(250, 204, 21, 0.15);
+  --pass: #34D399;
+  --pass-bg: rgba(52, 211, 153, 0.15);
+  --low: #34D399;
+  --info: #F472B6;
+  --info-bg: rgba(163, 43, 78, 0.22);
+
+  --shadow-panel: inset 0 1px 0 rgba(255, 218, 231, 0.10), 0 16px 36px -22px rgba(15, 5, 11, 0.58);
+  --shadow-hover: inset 0 1px 0 rgba(255, 218, 231, 0.16), 0 22px 44px -18px rgba(99, 27, 53, 0.38);
+  --shadow-drop: 0 24px 56px rgba(15, 5, 11, 0.70);
+}
+
+/* ============================================================
+   SLOT-REEL ODOMETER COUNTER PRIMITIVES
+   ============================================================ */
+.odometer-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  overflow: hidden;
+  line-height: 1.05;
+}
+
+.odometer-digit-col {
+  display: inline-block;
+  height: 1.05em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.odometer-digit-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.odometer-digit-strip span {
+  display: block;
+  height: 1.05em;
+  line-height: 1.05em;
+  text-align: center;
+}
+
+/* ============================================================
+   ANIMATION KEYFRAMES
+   ============================================================ */
+@keyframes glassPageReveal {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes v60CardIn {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes barGrowX {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

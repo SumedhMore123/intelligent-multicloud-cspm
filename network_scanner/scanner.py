@@ -1,6 +1,15 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+
+from .analysis import analyze_network
 from .aws_client import get_ec2_client
+from .azure_collector import collect_azure_inventory
+from .collectors import CollectorError, collect_aws_inventory
+from .gcp_collector import collect_gcp_inventory
 from .rules.rdp import check_rdp_rule
 from .rules.ssh import check_ssh_rule
+from .models.network import NetworkInventory
+from cloud_credentials import create_aws_session
 from botocore.exceptions import ClientError, NoCredentialsError, ProfileNotFound
 
 
@@ -38,6 +47,149 @@ def scan_security_groups(ec2_client=None):
                     findings.append(finding)
 
     return findings
+
+
+def _scan_provider(provider, config):
+    provider = provider.lower()
+    if provider == "aws":
+        profile_name = config.get("profile_name")
+        region_name = config.get("region_name")
+        aws_credentials = config.get("aws_credentials")
+        if aws_credentials:
+            session = create_aws_session(
+                profile_name=profile_name,
+                region_name=region_name,
+                role_arn=config.get("role_arn"),
+                aws_credentials=aws_credentials,
+            )
+        else:
+            session = create_aws_session(
+                profile_name=profile_name,
+                region_name=region_name,
+                role_arn=config.get("role_arn"),
+            )
+        try:
+            ec2 = config.get("ec2_client") or session.client("ec2")
+            elbv2 = config.get("elbv2_client") or session.client("elbv2")
+        except (NoCredentialsError, ProfileNotFound) as error:
+            raise CollectorError(
+                "AWS credentials are unavailable. Configure an AWS profile or the "
+                "standard boto3 credential chain."
+            ) from error
+        return collect_aws_inventory(ec2, elbv2)
+    if provider == "azure":
+        subscription_id = config.get("subscription_id") or os.getenv("AZURE_SUBSCRIPTION_ID")
+        if not subscription_id:
+            raise CollectorError(
+                "Azure scanning requires subscription_id or AZURE_SUBSCRIPTION_ID."
+            )
+        return collect_azure_inventory(subscription_id, config.get("clients"))
+    if provider == "gcp":
+        project_id = config.get("project_id") or os.getenv("GOOGLE_CLOUD_PROJECT") or os.getenv("GCLOUD_PROJECT")
+        if not project_id:
+            raise CollectorError(
+                "GCP scanning requires project_id, GOOGLE_CLOUD_PROJECT, or GCLOUD_PROJECT."
+            )
+        return collect_gcp_inventory(
+            project_id,
+            config.get("clients"),
+            config.get("organization_id"),
+        )
+    raise CollectorError(f"Unsupported cloud provider: {provider}")
+
+
+def scan_network(provider="aws", **config):
+    """Scan one cloud or all configured clouds without actively probing targets."""
+    provider = str(provider).lower()
+    configured_providers = config.get("providers")
+    if provider == "all":
+        if isinstance(configured_providers, dict) and configured_providers:
+            provider_names = tuple(
+                name for name in ("aws", "azure", "gcp")
+                if name in configured_providers
+            )
+        else:
+            provider_names = ("aws", "azure", "gcp")
+    else:
+        provider_names = (provider,)
+    if not provider_names:
+        raise CollectorError("No supported cloud providers are configured for network scan.")
+    inventory = NetworkInventory()
+    provider_errors = {}
+    successful_providers = []
+
+    def collect_provider(provider_name):
+        provider_config = {
+            key: value for key, value in config.items()
+            if key != "providers"
+        }
+        provider_config.update(config.get("providers", {}).get(provider_name, {}))
+        try:
+            return provider_name, _scan_provider(provider_name, provider_config), None
+        except CollectorError as error:
+            return provider_name, None, str(error)
+        except Exception as error:
+            return provider_name, None, f"Unexpected provider collection error: {error}"
+
+    if provider == "all":
+        with ThreadPoolExecutor(max_workers=len(provider_names)) as executor:
+            results = list(executor.map(collect_provider, provider_names))
+    else:
+        results = [collect_provider(provider_names[0])]
+
+    for provider_name, collected, error in results:
+        if error is not None:
+            provider_errors[provider_name.upper()] = error
+            continue
+        if collected is None:
+            provider_errors[provider_name.upper()] = "Provider collector returned no inventory."
+            continue
+        inventory.resources.extend(collected.resources)
+        inventory.rules.extend(collected.rules)
+        inventory.coverage_errors.extend(collected.coverage_errors)
+        successful_providers.append(provider_name.upper())
+
+    if not successful_providers:
+        messages = "; ".join(
+            f"{cloud}: {message}" for cloud, message in provider_errors.items()
+        )
+        raise CollectorError(messages or f"No cloud provider was scanned for {provider!r}.")
+
+    findings, summary = analyze_network(inventory)
+    resource_types = {
+        resource.resource_id: resource.resource_type
+        for resource in inventory.resources
+    }
+    return {
+        "provider": provider.upper() if provider != "all" else "MULTI",
+        "providers_scanned": successful_providers,
+        "provider_errors": provider_errors,
+        "coverage_errors": inventory.coverage_errors,
+        "findings": [
+            {
+                **finding.to_dict(),
+                "resource_type": resource_types.get(finding.resource_id, "NetworkResource"),
+            }
+            for finding in findings
+        ],
+        "resources": [
+            {
+                "resource_type": resource.resource_type,
+                "provider": resource.provider,
+                "resource_id": resource.resource_id,
+                "region": resource.region,
+                "network_id": resource.network_id,
+                "subnet_id": resource.subnet_id,
+                "associated_ips": resource.associated_ips,
+                "attributes": resource.attributes,
+            }
+            for resource in inventory.resources
+        ],
+        "summary": summary,
+        "outcome": (
+            "PARTIAL" if provider_errors or inventory.coverage_errors else "SUCCESS"
+        ),
+    }
 
 
 def print_rule(rule):

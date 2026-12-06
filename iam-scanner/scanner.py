@@ -30,7 +30,8 @@ def scan_iam(iam_client=None, now=None):
         raise IAMScanError(
             f"AWS denied IAM scan ({code}): {message}. "
             "Grant the scanner read-only permissions: iam:ListUsers, "
-            "iam:ListMFADevices, iam:ListAccessKeys, and iam:GetAccessKeyLastUsed."
+            "iam:ListMFADevices, iam:ListAccessKeys, iam:GetAccessKeyLastUsed, "
+            "and iam:ListAttachedUserPolicies."
         ) from error
     except (NoCredentialsError, ProfileNotFound) as error:
         raise IAMScanError(
@@ -54,6 +55,25 @@ def _scan_users(iam, scan_time):
                 "No action required" if mfa_devices else "Enable MFA for the IAM user",
                 scan_time,
             ))
+
+            attached_policies = iam.list_attached_user_policies(UserName=username).get("AttachedPolicies", [])
+            administrator_access = next(
+                (
+                    policy for policy in attached_policies
+                    if policy.get("PolicyName") == "AdministratorAccess"
+                    and ":iam::aws:policy/AdministratorAccess" in policy.get("PolicyArn", "")
+                ),
+                None,
+            )
+            if administrator_access:
+                findings.append(_record(
+                    "IAM-004", username, f"{resource_id}/policy/AdministratorAccess",
+                    "AdministratorAccess is directly attached", "CRITICAL",
+                    f"IAM user '{username}' has AWS-managed AdministratorAccess attached directly "
+                    f"({administrator_access['PolicyArn']})",
+                    "Remove the direct AdministratorAccess attachment and grant only required permissions",
+                    scan_time,
+                ))
 
             active_keys = [
                 key for key in iam.list_access_keys(UserName=username).get("AccessKeyMetadata", [])

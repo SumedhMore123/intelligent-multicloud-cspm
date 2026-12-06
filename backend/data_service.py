@@ -7,8 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-import boto3
-
+from cloud_credentials import create_aws_session
 from data_scanner.scanner import scan_buckets
 
 
@@ -58,31 +57,34 @@ def validate_findings(findings):
     return findings
 
 
-def load_latest():
-    if not RESULTS_PATH.exists():
+def load_latest(results_path=None):
+    path = Path(results_path) if results_path else RESULTS_PATH
+    if not path.exists():
         return None
     try:
-        data = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
         validate_findings(data["findings"])
         return data
     except (OSError, ValueError, KeyError, json.JSONDecodeError):
         return None
 
 
-def atomic_write(data):
-    RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    temporary = RESULTS_PATH.with_name(f".{RESULTS_PATH.name}.{uuid.uuid4().hex}.tmp")
+def atomic_write(data, results_path=None):
+    path = Path(results_path) if results_path else RESULTS_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    os.replace(temporary, RESULTS_PATH)
+    os.replace(temporary, path)
 
 
 class DataScanService:
-    def __init__(self, scanner=scan_buckets):
+    def __init__(self, scanner=scan_buckets, results_path=None):
         self.scanner = scanner
+        self.results_path = results_path
         self.lock = threading.Lock()
         self.status = {"state": "NOT_SCANNED", "job_id": None, "error": None}
 
-    def start(self, profile_name=None, region_name=None):
+    def start(self, profile_name=None, region_name=None, role_arn=None, aws_credentials=None):
         if not self.lock.acquire(blocking=False):
             return None
         job_id = uuid.uuid4().hex
@@ -91,22 +93,30 @@ class DataScanService:
             "job_id": job_id,
             "profile_name": profile_name,
             "region_name": region_name,
+            "role_arn": role_arn,
             "started_at": utc_now(),
             "error": None,
         }
         threading.Thread(
             target=self._run,
-            args=(job_id, profile_name, region_name),
+            args=(job_id, profile_name, region_name, role_arn, aws_credentials),
             daemon=True,
         ).start()
         return self.status.copy()
 
-    def _run(self, job_id, profile_name, region_name):
+    def _run(
+        self, job_id, profile_name, region_name, role_arn=None,
+        aws_credentials=None,
+    ):
         try:
-            client = boto3.Session(
-                profile_name=profile_name or None,
-                region_name=region_name or None,
-            ).client("s3")
+            if aws_credentials:
+                session = create_aws_session(
+                    profile_name, region_name, role_arn,
+                    aws_credentials=aws_credentials,
+                )
+            else:
+                session = create_aws_session(profile_name, region_name, role_arn)
+            client = session.client("s3")
             detected_at = utc_now()
             findings = validate_findings([
                 to_record(finding, detected_at)
@@ -120,6 +130,7 @@ class DataScanService:
                 "job_id": job_id,
                 "profile_name": profile_name,
                 "region_name": region_name,
+                "role_arn": role_arn,
                 "started_at": self.status["started_at"],
                 "completed_at": completed,
                 "outcome": "SUCCESS",
@@ -128,7 +139,7 @@ class DataScanService:
                     "total": len(findings),
                     "open": sum(f["status"] == "OPEN" for f in findings),
                 },
-            })
+            }, self.results_path)
             self.status.update({"state": "SUCCEEDED", "completed_at": completed})
         except Exception as error:
             self.status.update({

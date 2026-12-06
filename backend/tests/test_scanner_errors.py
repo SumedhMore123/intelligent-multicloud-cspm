@@ -28,4 +28,5 @@ def test_access_denied_is_actionable():
         raise AssertionError("Expected IAMScanError")
 
     assert "iam:ListUsers" in message
+    assert "iam:ListAttachedUserPolicies" in message
     assert "read-only" in message

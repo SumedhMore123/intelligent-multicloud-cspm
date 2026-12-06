@@ -1,4 +1,4 @@
-﻿/* Executive Summary calculations and rendering. All source metrics come from CSPMShared. */
+/* Executive Summary calculations and rendering. All source metrics come from CSPMShared. */
 (function () {
   'use strict';
 
@@ -227,8 +227,21 @@
     const periods = getTrendPeriods(findings);
     if (periods.length < 2) return '<div class="exec-trend-empty">A posture trend will appear after multiple scan periods are available. Historical values are not present in the current dataset.</div>';
     const scores = periods.map(([label, periodFindings]) => ({ label, score: window.CSPMShared.getComplianceData(periodFindings).generic.score }));
-    const points = scores.map((point, index) => `${30 + index * (540 / (scores.length - 1))},${120 - point.score}`).join(' ');
-    return `<svg class="exec-trend-chart" viewBox="0 0 600 150" role="img" aria-label="Scan-result posture trend across ${scores.length} recorded scan periods"><line x1="30" y1="20" x2="570" y2="20" stroke="var(--border)"/><line x1="30" y1="70" x2="570" y2="70" stroke="var(--border)"/><line x1="30" y1="120" x2="570" y2="120" stroke="var(--border)"/><polyline class="exec-trend-line" points="${points}"/>${scores.map((point, index) => `<circle class="exec-trend-dot" cx="${30 + index * (540 / (scores.length - 1))}" cy="${120 - point.score}" r="4"><title>${escapeHTML(point.label)}: ${point.score}%</title></circle>`).join('')}<text x="0" y="24">100%</text><text x="4" y="124">0%</text></svg>`;
+    const coords = scores.map((point, index) => [30 + index * (540 / (scores.length - 1)), 120 - point.score]);
+    let linePath = `M ${coords[0][0].toFixed(1)} ${coords[0][1].toFixed(1)}`;
+    for (let i = 0; i < coords.length - 1; i++) {
+      const p0 = coords[i === 0 ? i : i - 1];
+      const p1 = coords[i];
+      const p2 = coords[i + 1];
+      const p3 = coords[i + 2 < coords.length ? i + 2 : i + 1];
+      const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+      const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+      const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+      const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+      linePath += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    const areaPath = `${linePath} L ${coords[coords.length - 1][0].toFixed(1)} 120 L ${coords[0][0].toFixed(1)} 120 Z`;
+    return `<svg class="exec-trend-chart" viewBox="0 0 600 150" role="img" aria-label="Scan-result posture trend across ${scores.length} recorded scan periods"><defs><linearGradient id="execOrangeArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity="0.34"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><line x1="30" y1="20" x2="570" y2="20" stroke="var(--muted-line)" stroke-dasharray="4 4"/><line x1="30" y1="70" x2="570" y2="70" stroke="var(--muted-line)" stroke-dasharray="4 4"/><line x1="30" y1="120" x2="570" y2="120" stroke="var(--muted-line)"/><path class="exec-trend-area" d="${areaPath}" fill="url(#execOrangeArea)"/><path class="exec-trend-line" pathLength="1000" d="${linePath}"/>${scores.map((point, index) => `<circle class="exec-trend-dot" cx="${coords[index][0].toFixed(1)}" cy="${coords[index][1].toFixed(1)}" r="4"><title>${escapeHTML(point.label)}: ${point.score}%</title></circle>`).join('')}<text x="0" y="24">100%</text><text x="4" y="124">0%</text></svg>`;
   }
 
   function renderExecutiveSummary() {

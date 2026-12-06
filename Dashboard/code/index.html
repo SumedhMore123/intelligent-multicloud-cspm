@@ -1,12 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>CSPM Platform - Dashboard</title>
+  <title>IMCSPM — Intelligent Multi-Cloud Security Posture</title>
 
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261201-severity-chart-rows-2" />
   </head>
 
 <body>
@@ -25,32 +25,34 @@
     <header class="topbar">
 
       <div class="topbar-left">
-        <h1>Dashboard</h1>
+        <span class="topbar-date-eyebrow" id="dashDateLabel">Security Posture</span>
+        <h1 id="dashGreeting">Good afternoon, Admin</h1>
         <p class="subtitle">Current security posture from the findings available in this workspace</p>
       </div>
 
       <div class="topbar-actions">
 
-        <!-- The current dataset has no historical date window. -->
-        <div class="date-range-selector" aria-disabled="true" aria-label="Showing all findings; date filtering is unavailable" title="Date filtering is unavailable for the current dataset">
-          <span class="dr-icon"><span data-cspm-icon="calendar"></span></span>
-          <span class="dr-text">All findings</span>
-        </div>
+        <label class="topbar-search-pill" for="topbarSearchInput">
+          <span class="topbar-search-icon" data-cspm-icon="search" aria-hidden="true"></span>
+          <input id="topbarSearchInput" type="search" placeholder="Search findings, resources..." autocomplete="off" aria-label="Search dashboard findings" />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
 
         <!-- Refresh -->
-        <button id="refreshBtn" class="icon-btn" type="button" title="Refresh dashboard">
+        <button id="refreshBtn" class="icon-btn" type="button" title="Refresh dashboard" aria-label="Refresh dashboard">
           <span data-cspm-icon="refresh"></span>
         </button>
+
+        <button id="scanAllResourcesBtn" class="btn btn-primary" type="button" title="Scan IAM, data, and network resources for configured clouds">
+          <span data-cspm-icon="scan" aria-hidden="true"></span>
+          Scan all resources
+        </button>
+        <span id="scanAllResourcesStatus" class="dashboard-scan-status" role="status" aria-live="polite"></span>
 
         <!-- Settings -->
         <a id="settingsBtn" class="icon-btn" href="settings.html" aria-label="Settings" title="Settings">
           <span data-cspm-icon="settings"></span>
         </a>
-
-        <!-- Help -->
-        <button id="helpBtn" class="icon-btn" type="button" title="Help resources are not available in this preview" aria-label="Help resources unavailable" disabled>
-          <span data-cspm-icon="help"></span>
-        </button>
 
         <!-- Notifications -->
         <div class="notif-wrapper">
@@ -63,7 +65,12 @@
         <div class="topbar-sep"></div>
 
         <!-- Theme toggle -->
-        <button id="themeToggle" class="theme-toggle" type="button"><span data-cspm-icon="moon"></span><span>Dark</span></button>
+        <button id="themeToggle" class="theme-toggle" type="button"><span data-cspm-icon="sun"></span><span>Light</span></button>
+
+        <!-- User Avatar -->
+        <a class="topbar-avatar" href="settings.html" aria-label="Admin User workspace preferences" title="Admin User · Security Ops">
+          <span>AU</span>
+        </a>
 
       </div>
 
@@ -72,29 +79,32 @@
 
     <!-- ================= CONTENT ================= -->
 
-    <main class="content">
+        <main class="content">
 
       <!-- ===== ROW 0: KPI CARDS ===== -->
       <section class="dashboard-kpis" id="dashboardKpiRow">
         <!-- injected by renderDashboardKPIs() -->
       </section>
 
-
-      <!-- ===== ROW 1: SEVERITY | TREND | TOP FINDINGS ===== -->
-      <section class="dash-row dash-row-3col">
+      <!-- ===== ROW 1: SEVERITY | TREND ===== -->
+      <section class="dash-row dash-row-2col">
 
         <!-- Findings by Severity -->
         <div class="panel" id="severityPanel">
-          <div class="panel-title">Findings by Severity</div>
+          <div class="panel-header-row severity-panel-header">
+            <div class="severity-title-wrap">
+              <span class="severity-title-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg></span>
+              <div class="panel-title" style="margin-bottom:0;">Findings by Severity</div>
+              <span class="severity-info-mark" title="Open findings grouped by severity" aria-label="Open findings grouped by severity">i</span>
+            </div>
+            <span id="severitySubtitle" style="font-size:12px;color:var(--muted);"></span>
+          </div>
           <div class="severity-overview">
-            <div class="dashboard-donut" id="severityDonut">
-              <div class="dashboard-donut-hole">
-                <strong id="severityTotal">0</strong>
-                <span id="severityTotalLabel">Total</span>
-              </div>
+            <div class="severity-stats" id="severityStats" aria-label="Finding counts by severity">
+              <!-- Counts injected by script.js -->
             </div>
             <div class="severity-list" id="severityLegend">
-              <!-- legend rows injected by script.js -->
+              <!-- Severity bars injected by script.js -->
             </div>
           </div>
         </div>
@@ -102,39 +112,60 @@
         <!-- Findings Trend -->
         <div class="panel" id="trendPanel">
           <div class="trend-header">
-            <div class="panel-title">Findings Trend</div>
-            <select id="trendPeriodSelect" class="select-filter">
-              <option value="Daily">Daily</option>
-              <option value="Weekly">Weekly</option>
+            <div class="panel-title">Findings Trend &amp; Composition</div>
+            <select id="trendPeriodSelect" class="select-filter" aria-label="Findings trend date range">
+              <option value="Daily">Last 30 Days</option>
+              <option value="Weekly">Last 12 Weeks</option>
             </select>
           </div>
-          <div class="trend-legend" id="trendChartLegend">
-            <div class="trend-legend-item"><span class="severity-dot critical-dot"></span> Critical</div>
-            <div class="trend-legend-item"><span class="severity-dot high-dot"></span> High</div>
-            <div class="trend-legend-item"><span class="severity-dot medium-dot"></span> Medium</div>
-            <div class="trend-legend-item"><span class="severity-dot low-dot"></span> Low</div>
-          </div>
-          <div class="trend-chart-wrapper" id="trendChartWrapper">
-            <div class="chart-tooltip" id="trendChartTooltip"></div>
-          </div>
-        </div>
-
-        <!-- Top Findings -->
-        <div class="panel" id="topFindingsPanel">
-          <div class="panel-header-row">
-            <div class="panel-title" style="margin-bottom:0;">Top Findings</div>
-            <a href="#" class="view-all-link">View All</a>
-          </div>
-          <div class="top-findings-list" id="topFindingsList">
-            <!-- Populated dynamically -->
+          <div id="trendDataNotice" class="trend-data-notice" role="status" aria-live="polite" hidden></div>
+          <div class="trend-chart-layout">
+            <div class="trend-chart-wrapper" id="trendChartWrapper">
+              <div class="chart-tooltip" id="trendChartTooltip"></div>
+            </div>
+            <div class="trend-metrics">
+              <div class="trend-total-summary">
+                <span class="trend-total-label">Total Findings</span>
+                <div class="trend-total-value-row">
+                  <strong class="trend-total-number" id="trendTotalCount">0</strong>
+                  <span class="trend-change-badge is-neutral" id="trendChangeBadge">No prior-week baseline</span>
+                </div>
+              </div>
+              <div class="trend-legend-heading">SEVERITY BREAKDOWN</div>
+              <div class="trend-legend" id="trendChartLegend" role="group" aria-label="Filter trend by severity">
+                <button class="trend-legend-pill" type="button" data-trend-severity="critical" aria-pressed="false"><span class="trend-legend-dot trend-series-critical"></span><span>Critical</span><span class="trend-legend-metric"><strong data-trend-count="critical">0</strong><small data-trend-percent="critical">(0.0%)</small></span></button>
+                <button class="trend-legend-pill" type="button" data-trend-severity="high" aria-pressed="false"><span class="trend-legend-dot trend-series-high"></span><span>High</span><span class="trend-legend-metric"><strong data-trend-count="high">0</strong><small data-trend-percent="high">(0.0%)</small></span></button>
+                <button class="trend-legend-pill" type="button" data-trend-severity="medium" aria-pressed="false"><span class="trend-legend-dot trend-series-medium"></span><span>Medium</span><span class="trend-legend-metric"><strong data-trend-count="medium">0</strong><small data-trend-percent="medium">(0.0%)</small></span></button>
+                <button class="trend-legend-pill" type="button" data-trend-severity="low" aria-pressed="false"><span class="trend-legend-dot trend-series-low"></span><span>Low</span><span class="trend-legend-metric"><strong data-trend-count="low">0</strong><small data-trend-percent="low">(0.0%)</small></span></button>
+                <button class="trend-legend-pill" type="button" data-trend-severity="info" aria-pressed="false"><span class="trend-legend-dot trend-series-info"></span><span>Informational</span><span class="trend-legend-metric"><strong data-trend-count="info">0</strong><small data-trend-percent="info">(0.0%)</small></span></button>
+              </div>
+            </div>
           </div>
         </div>
 
       </section>
 
+      <!-- ===== ADDED: CONCENTRIC SEVERITY MIX ===== -->
+      <section class="panel severity-mix-panel" id="severityMixPanel">
+        <div class="severity-mix-header">
+          <div>
+            <div class="panel-title">Severity Mix</div>
+            <p>Active findings distribution</p>
+          </div>
+          <span id="severityMixSubtitle" class="severity-mix-subtitle"></span>
+        </div>
+        <div class="severity-mix-layout">
+          <div class="severity-mix-chart" id="severityMixChart">
+            <!-- Concentric chart injected by script.js -->
+          </div>
+          <div class="severity-mix-legend" id="severityMixLegend" role="list" aria-label="Severity mix and percentages">
+            <!-- Legend injected by script.js -->
+          </div>
+        </div>
+      </section>
 
-      <!-- ===== ROW 2: CLOUD | COMPLIANCE | ACTIVITY ===== -->
-      <section class="dash-row dash-row-equal">
+      <!-- ===== ROW 2: CLOUD | COMPLIANCE ===== -->
+      <section class="dash-row dash-row-2col-equal">
 
         <!-- Findings by Cloud -->
         <div class="panel" id="cloudPanel">
@@ -148,20 +179,35 @@
         <div class="panel" id="compliancePanel">
           <div class="panel-header-row">
             <div class="panel-title" style="margin-bottom:0;">Compliance by Standard</div>
-            <a href="#" class="view-all-link">View all</a>
+            <a href="compliance.html" class="view-all-link">View All</a>
           </div>
+          <div id="overallPostureContent"></div>
           <div class="horizontal-bars" id="complianceList" style="margin-top:10px;">
             <!-- populated dynamically -->
           </div>
-          <!-- Overall posture compact summary injected below by JS -->
-          <div id="overallPostureContent"></div>
+        </div>
+
+      </section>
+
+      <!-- ===== ROW 3: PRIORITY FINDINGS | RECENT ACTIVITY ===== -->
+      <section class="dash-row dash-row-2col-equal">
+
+        <!-- Priority Findings -->
+        <div class="panel" id="topFindingsPanel">
+          <div class="panel-header-row">
+            <div class="panel-title" style="margin-bottom:0;">Priority Findings</div>
+            <a href="findings.html" class="view-all-link">View All</a>
+          </div>
+          <div class="top-findings-list" id="topFindingsList">
+            <!-- Populated dynamically -->
+          </div>
         </div>
 
         <!-- Recent Activity -->
         <div class="panel" id="activityPanel">
           <div class="panel-header-row">
             <div class="panel-title" style="margin-bottom:0;">Recent Activity</div>
-            <a href="#" class="view-all-link">View All</a>
+            <a href="alerts.html" class="view-all-link">View All</a>
           </div>
           <div class="recent-activity-list" id="recentActivityList">
             <!-- Populated dynamically -->
@@ -170,59 +216,34 @@
 
       </section>
 
-
-      <!-- ===== ROW 3: SECURITY MODULES (compact) ===== -->
+      <!-- ===== ROW 4: SECURITY DOMAINS ===== -->
       <section class="panel panel-modules" id="securityModulesPanel">
-        <div class="panel-title">Security Modules</div>
+        <div class="panel-title">Security Domains</div>
         <div class="module-list" id="securityModulesList">
           <!-- Populated dynamically by renderSecurityModules() -->
         </div>
       </section>
 
-
-
-
-      <!-- ===== ROW 4: AI PREVIEW (compact) ===== -->
+      <!-- ===== ROW 4: AI INTELLIGENCE CTA ===== -->
       <section class="panel ai-preview-panel">
         <div class="ai-preview-header">
           <div>
             <div class="panel-title">AI Security Intelligence</div>
-            <p>Cross-domain correlation and risk prioritization will be integrated here.</p>
+            <p>Cross-domain correlation, attack path analysis, and ML-driven risk prioritization.</p>
           </div>
-          <span class="coming-badge">Coming soon</span>
-        </div>
-        <div class="ai-preview-grid">
-          <div class="ai-preview-card">
-            <strong>Finding Correlation</strong>
-            <span>Connect related findings across cloud security domains.</span>
-          </div>
-          <div class="ai-preview-card">
-            <strong>Attack Path Analysis</strong>
-            <span>Identify combinations of weaknesses that create higher-risk attack paths.</span>
-          </div>
-          <div class="ai-preview-card">
-            <strong>Intelligent Prioritization</strong>
-            <span>Rank findings using risk, exposure and privilege context.</span>
-          </div>
+          <a href="ai.html" class="view-all-link" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9999px;background:var(--accent-soft);border:1px solid var(--glass-border-hover);color:var(--ink-strong);font-weight:600;white-space:nowrap;">Open AI Intelligence &rarr;</a>
         </div>
       </section>
 
-      <!-- ===== ROW 5: LATEST FINDINGS TABLE ===== -->
+      <!-- ===== ROW 5: FINDINGS EXPLORER ===== -->
       <section class="panel" id="latestFindingsPanel">
 
         <div class="panel-header-row">
           <div class="panel-title" style="margin-bottom:0;">Latest Findings</div>
-          <a href="iam.html" class="view-all-link">View All</a>
+          <a href="findings.html" class="view-all-link">Open Full Explorer &rarr;</a>
         </div>
 
         <div class="filters-row">
-          <div class="search-box">
-            <span style="font-size:12px;color:var(--muted);">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </span>
-            <input id="dashSearchInput" type="text" placeholder="Search findings, resources..." />
-          </div>
-
           <select id="dashCloudFilter" class="select-filter">
             <option value="ALL">All Clouds</option>
             <option value="AWS">AWS</option>
@@ -279,9 +300,6 @@
 
       </section>
 
-
-
-
     </main>
 
   </div>
@@ -294,7 +312,7 @@
 <script src="data.js"></script>
 <script src="scan-data.js"></script>
 <script src="nav.js"></script>
-<script src="script.js?v=20261022"></script>
+<script src="script.js?v=20261201-severity-bars-4"></script>
 <script src="integration-loader.js?v=20261022"></script>
 </body>
 </html>

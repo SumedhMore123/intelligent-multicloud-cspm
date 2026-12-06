@@ -31,7 +31,7 @@
   background: var(--surface-soft);
   color: var(--ink);
   font-size: 13px;
-  transition: all 0.2s ease;
+  transition: transform 0.16s var(--ease-premium), border-color 0.16s ease, background-color 0.16s ease;
   box-sizing: border-box;
 }
 .search-box input:focus {
@@ -50,7 +50,7 @@
   font-size: 13px;
   appearance: none;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.16s var(--ease-premium), border-color 0.16s ease, background-color 0.16s ease;
 }
 body.dark-mode .select-filter {
   background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%239CA3AF' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -93,7 +93,7 @@ th.sortable:hover {
 .sort-arrow {
   display: inline-block;
   margin-left: 6px;
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.5;
 }
 
@@ -138,7 +138,7 @@ tbody tr:hover {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: transform 0.16s var(--ease-premium), border-color 0.16s ease, background-color 0.16s ease;
 }
 .page-btn:hover:not(:disabled) {
   background: var(--bg-panel);

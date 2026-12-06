@@ -3,6 +3,9 @@
   const $ = (id) => document.getElementById(id);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const PAGE_SIZE = 20;
+  const apiOrigin = new URL(window.location.origin);
+  apiOrigin.port = "8765";
+  const apiFetch = (path, options = {}) => fetch(new URL(path, apiOrigin), { credentials: "include", ...options });
   const severityRank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0, PASS: 0 };
   let shared;
   let rows = [];
@@ -40,19 +43,21 @@
     button.disabled = true;
     $("networkLive").textContent = "Network scan is running...";
     try {
-      const body = { profile_name: $("networkProfile").value.trim() || null, region_name: $("networkRegion").value.trim() || null };
-      const response = await fetch("http://127.0.0.1:8765/api/network/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const body = { provider: $("networkProvider").value };
+      const response = await apiFetch("/api/network/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const start = await response.json();
       if (!response.ok) throw new Error(start.error || "Network scan could not be started.");
       let status = start.status;
       while (status.state === "RUNNING") {
         await new Promise((resolve) => setTimeout(resolve, 500));
-        status = (await (await fetch("http://127.0.0.1:8765/api/network/status", { cache: "no-store" })).json()).status;
+        status = (await (await apiFetch("/api/network/status", { cache: "no-store" })).json()).status;
       }
-      if (status.state !== "SUCCEEDED") throw new Error(status.error || "Network scan failed.");
-      const result = await (await fetch("http://127.0.0.1:8765/api/network/results", { cache: "no-store" })).json();
+      if (!["SUCCEEDED", "PARTIAL"].includes(status.state)) throw new Error(status.error || "Network scan failed.");
+      const result = await (await apiFetch("/api/network/results", { cache: "no-store" })).json();
       applyLiveNetwork(result);
-      $("networkLive").textContent = `Live network scan completed. ${result.findings.length} findings recorded.`;
+      $("networkLive").textContent = status.state === "PARTIAL"
+        ? `Network scan completed with limited coverage. ${result.findings.length} findings recorded. ${status.error || ""}`
+        : `Live network scan completed. ${result.findings.length} findings recorded.`;
     } catch (error) {
       $("networkLive").textContent = error instanceof Error ? error.message : "Network scan failed.";
     } finally {
@@ -61,7 +66,7 @@
   }
   async function loadSavedNetworkScan() {
     try {
-      const response = await fetch("http://127.0.0.1:8765/api/network/results", { cache: "no-store" });
+      const response = await apiFetch("/api/network/results", { cache: "no-store" });
       if (!response.ok) return;
       const payload = await response.json();
       if (payload.source === "live-network-scan") {
