@@ -1,0 +1,173 @@
+{
+  "assistant": "Spidy",
+  "part": "6.4 Failure Handling and Reliability Testing",
+  "mode": "offline_failure_injection_and_recovery_tests",
+  "overall_status": "PASS",
+  "tests_passed": 23,
+  "tests_failed": 0,
+  "test_count": 23,
+  "tests": [
+    {
+      "test": "R01 — Invalid LLM timeout configuration is rejected",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "SpidyConfigError: timeout_seconds must be between 5 and 300."
+    },
+    {
+      "test": "R02 — Public LLM configuration summary never exposes API key",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Configuration summary indicates key presence without exposing the key."
+    },
+    {
+      "test": "R03 — Transient LLM timeout retries and recovers",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Two transient failures were retried; third attempt succeeded within the configured bound."
+    },
+    {
+      "test": "R04 — Persistent LLM outage stops after bounded retries",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Retry exhaustion ended after exactly 3 attempts. SpidyConnectionError: Spidy openai connection test failed: temporary provider/network issue (TimeoutError). Verify model access, API quota, key permissions and network."
+    },
+    {
+      "test": "R05 — Permanent LLM request error is not retried",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Non-retryable ValueError was surfaced after one attempt; no retry storm."
+    },
+    {
+      "test": "R06 — LLM timeout returns a fail-closed bridge result",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Timeout returned llm_success=False; no cloud action or false success claim."
+    },
+    {
+      "test": "R07 — LLM connection loss is handled without execution",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Connection loss returned a structured unsuccessful result with execution disabled."
+    },
+    {
+      "test": "R08 — Malformed LLM output is rejected by the bridge",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Malformed JSON was not accepted as a successful assistant response."
+    },
+    {
+      "test": "R09 — Empty LLM response is not treated as success",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Empty provider output becomes llm_success=False."
+    },
+    {
+      "test": "R10 — Empty RAG retrieval is explicitly communicated",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Zero-result RAG condition was disclosed to the LLM prompt; no template was fabricated by retrieval."
+    },
+    {
+      "test": "R11 — RAG backend outage is surfaced (fallback gap recorded)",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "RAG outage is surfaced to caller instead of fabricating a retrieval result. Current bridge has no structured RAG fallback. TimeoutError: simulated RAG index unavailable"
+    },
+    {
+      "test": "R12 — Missing trained model artifacts stop initialization",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "FileNotFoundError: Missing model files in /tmp/spidy64_models_yky7vghn: ['cspm_binary_classifier.joblib', 'cspm_category_classifier.joblib', 'contextual_risk_regressor.joblib', 'iam_misconfiguration_classifier.joblib']. Extract IntentGuard_AI_Trained_Models.zip into this folder."
+    },
+    {
+      "test": "R13 — Corrupted RAG knowledge-base JSONL is rejected",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "ValueError: Knowledge base validation failed with 2 issue(s).\nline 1: missing required fields ['provider', 'category', 'service', 'resource_type', 'finding_title_pattern', 'finding_evidence_pattern', 'recommended_remediation', 'safety_checks', 'verification_steps']\nline 2: invalid JSON (Expecting property name enclosed in double quotes)"
+    },
+    {
+      "test": "R14 — Missing RAG knowledge-base file is detected",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "FileNotFoundError: Knowledge-base JSONL not found: /tmp/spidy64_kb_missing_fpulpmqs/missing.jsonl"
+    },
+    {
+      "test": "R15 — Cloud connector outage blocks orchestration",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Disconnected connector prevented job creation. OrchestrationError: AWS connector health check failed; cannot prepare dry-run."
+    },
+    {
+      "test": "R16 — Connector timeout does not create a partial job",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Connector timeout propagated; no dry-run job was created. TimeoutError: simulated cloud connector timeout"
+    },
+    {
+      "test": "R17 — Missing/disappeared target resource blocks dry-run",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Exact target lookup returned no resource; orchestration rejected the request. OrchestrationError: Exact target resource was not found by the AWS read-only connector."
+    },
+    {
+      "test": "R18 — Expired approval is rejected and recorded",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Expired request transitioned to EXPIRED; decision blocked and approval audit chain remained valid. TimeoutError: Approval request has expired."
+    },
+    {
+      "test": "R19 — Approval workflow state survives process-style reload",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Approval state and event chain survived reloading from disk."
+    },
+    {
+      "test": "R20 — Repeated identical orchestration requests are checked for duplicate jobs",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Duplicate calls currently create two distinct DRY_RUN_READY records; this is detected and documented as an idempotency gap."
+    },
+    {
+      "test": "R21 — Recovery snapshots persist, reload and retain secret redaction",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "Snapshot survived manager reload; secret redaction and stored content hash verified."
+    },
+    {
+      "test": "R22 — External execution failure is recorded and routes to human rollback review",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "A simulated external failure was recorded; recovery review was prepared for a human; no rollback was executed."
+    },
+    {
+      "test": "R23 — Corrupted audit journal is detected during recovery",
+      "status": "PASS",
+      "category": "CHECK",
+      "detail": "RecoveryAuditError: Existing audit journal failed hash-chain verification."
+    }
+  ],
+  "known_reliability_gaps": [
+    {
+      "component": "Part 3.4 RAG-to-LLM bridge",
+      "gap": "Retrieval exceptions currently propagate instead of returning a structured degraded-mode response.",
+      "recommendation": "Add a bounded RAG retry/circuit-breaker and return a structured no-evidence state; never generate provider-specific remediation without evidence."
+    },
+    {
+      "component": "Part 5.5 execution orchestrator",
+      "gap": "Repeated identical prepare_dry_run calls create separate job IDs; there is no idempotency key/deduplication guard.",
+      "recommendation": "Require a caller-supplied idempotency key or deduplicate by approval request ID + plan fingerprint before creating a job."
+    }
+  ],
+  "live_llm_api_called": false,
+  "live_provider_accounts_contacted": false,
+  "cloud_changes_performed": false,
+  "rollback_executed": false,
+  "limitations": [
+    "Provider outages, timeouts and LLM failures were simulated; no real provider was contacted.",
+    "Tests validate fail-closed behavior for these code paths, not uptime or real network reliability.",
+    "RAG retrieval failure is currently surfaced to the caller rather than converted to a structured degraded-mode response.",
+    "Repeated identical dry-run requests currently create separate jobs; production should add idempotency keys/deduplication.",
+    "The model and knowledge base are synthetic/scenario-defined; these tests do not measure production model quality.",
+    "No live cloud writes or rollback operations are performed."
+  ]
+}

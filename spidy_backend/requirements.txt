@@ -1,0 +1,16 @@
+# Isolated Phase 3 FastAPI foundation. Root scanner requirements remain unchanged.
+fastapi==0.141.1
+starlette==1.10.0
+pydantic==2.13.5
+pydantic-settings==2.16.2
+uvicorn==0.54.0
+pytest==9.0.2
+httpx==0.28.1
+SQLAlchemy==2.1.6
+PyMySQL==1.1.2
+alembic==1.18.4
+# Existing IntentGuard model artifact runtime (isolated environment recommended).
+scikit-learn==1.8.0
+pandas==2.3.3
+numpy==2.5.5
+joblib==1.6.0

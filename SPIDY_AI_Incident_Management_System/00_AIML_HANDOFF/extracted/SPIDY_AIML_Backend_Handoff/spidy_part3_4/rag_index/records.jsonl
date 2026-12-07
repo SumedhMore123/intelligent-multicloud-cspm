@@ -1,0 +1,1 @@
+{"kb_id": "SYNKB-001", "provider": "AWS", "category": "NETWORK", "service": "EC2", "resource_type": "Security Group", "finding_title_pattern": "SSH open to the public", "finding_evidence_pattern": "0.0.0.0/0", "recommended_remediation": "Restrict security group rule to authorized CIDR.", "safety_checks": ["Verify administrative IP."], "verification_steps": ["Ping testing."]}

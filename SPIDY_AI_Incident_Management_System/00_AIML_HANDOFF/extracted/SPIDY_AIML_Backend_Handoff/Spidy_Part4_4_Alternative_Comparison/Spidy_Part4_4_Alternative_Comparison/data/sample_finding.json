@@ -1,0 +1,6 @@
+{
+  "finding_id": "SAMPLE-001",
+  "provider": "AWS",
+  "resource_id": "example-resource",
+  "finding_title": "Example overly permissive network access"
+}

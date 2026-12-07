@@ -1,0 +1,16 @@
+{
+  "plan_id": "PLAN-DEMO-001",
+  "provider": "AWS",
+  "resource_id": "arn:aws:ec2:ap-south-1:123456789012:security-group/sg-example",
+  "finding_title": "Overly permissive inbound SSH access",
+  "steps": [
+    {
+      "action": "Update inbound rule to approved source CIDR",
+      "target": "sg-example"
+    }
+  ],
+  "preserve_availability": true,
+  "requires_downtime": false,
+  "availability_impact": 2,
+  "rollback_plan": "Record the current rule before change; restore it if post-change verification fails."
+}

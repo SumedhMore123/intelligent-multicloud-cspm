@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>SPIDY AI Assistant</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="ai-assistant.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" id="appSidebar"></aside>
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="ai-eyebrow">SPIDY SECURITY WORKSPACE</span>
+          <h1>SPIDY AI Assistant</h1>
+          <p class="subtitle">Advisory support for cloud security findings and incident investigation.</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="assistantStatus" class="assistant-status" role="status">Ready</span>
+          <button id="clearConversation" class="btn btn-quiet" type="button">Clear conversation</button>
+          <button id="themeToggle" class="theme-toggle" type="button" aria-label="Toggle color theme"><span data-cspm-icon="moon" aria-hidden="true"></span><span>Dark</span></button>
+        </div>
+      </header>
+      <main class="content assistant-content">
+        <section class="assistant-panel" aria-label="SPIDY assistant chat">
+          <div class="assistant-disclaimer">
+            Responses are advisory. The assistant cannot run scans or change cloud resources. Remediation requires the existing human approval workflow.
+          </div>
+          <div id="assistantMessages" class="assistant-messages" role="log" aria-live="polite" aria-relevant="additions text">
+            <div class="assistant-welcome">
+              <span class="assistant-avatar" aria-hidden="true">S</span>
+              <div><strong>SPIDY Assistant</strong><p>Ask about cloud misconfigurations, findings, IAM security, incident context, or remediation options.</p></div>
+            </div>
+          </div>
+          <form id="assistantForm" class="assistant-composer">
+            <label class="visually-hidden" for="assistantInput">Message SPIDY Assistant</label>
+            <textarea id="assistantInput" rows="2" maxlength="4000" placeholder="Ask a security question…" required></textarea>
+            <div class="assistant-composer-footer">
+              <span>Enter to send · Shift+Enter for a new line</span>
+              <button id="assistantSend" class="btn btn-primary" type="submit">Send</button>
+            </div>
+          </form>
+          <p id="assistantError" class="assistant-error" role="alert" hidden></p>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="nav.js"></script>
+  <script src="ai-assistant.js"></script>
+</body>
+</html>

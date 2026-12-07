@@ -1,0 +1,43 @@
+{
+  "assistant": "Spidy",
+  "part": "3.3-3.4",
+  "ml_model_source": "reused existing notebook predictor",
+  "ml_models_available": [
+    "cspm_binary",
+    "cspm_category",
+    "risk_regressor",
+    "iam_classifier"
+  ],
+  "iam_model_tested": true,
+  "knowledge_base_records": 360,
+  "knowledge_base_id_count": 360,
+  "providers": {
+    "AWS": 120,
+    "AZURE": 120,
+    "GCP": 120
+  },
+  "categories": {
+    "IAM": 30,
+    "NETWORK": 30,
+    "STORAGE": 30,
+    "ENCRYPTION": 30,
+    "LOGGING_MONITORING": 30,
+    "SECRETS": 30,
+    "DATABASE": 30,
+    "COMPUTE": 30,
+    "CONTAINER": 30,
+    "BACKUP_RECOVERY": 30,
+    "KEY_MANAGEMENT": 30,
+    "API_SECURITY": 30
+  },
+  "provider_category_pairs_tested": 36,
+  "provider_category_pairs_passed": 36,
+  "rag_backend": "tfidf-cosine-fallback",
+  "rag_reload_test": true,
+  "compliant_guard": true,
+  "offline_ml_llm_test": true,
+  "offline_rag_llm_test": true,
+  "live_llm_test": "not_run",
+  "cloud_changes_performed": false,
+  "data_notice": "The supplied models and 360 remediation records are synthetic/scenario-defined development assets."
+}

@@ -243,6 +243,7 @@
           <a href="network.html" class="nav-item nav-link nav-child" data-path="network.html" data-tooltip="Network Security" title="Network Security"><span class="nav-label">${icons.network}<span class="nav-text">Network Security</span></span></a>
           <a href="data.html" class="nav-item nav-link nav-child" data-path="data.html" data-tooltip="Data & Compliance" title="Data & Compliance"><span class="nav-label">${icons.data}<span class="nav-text">Data &amp; Compliance</span></span></a>
           <a href="ai.html" class="nav-item nav-link nav-child" data-path="ai.html" data-tooltip="AI Intelligence" title="AI Intelligence"><span class="nav-label">${icons.ai}<span class="nav-text">AI Intelligence</span></span></a>
+          <a href="assistant.html" class="nav-item nav-link nav-child" data-path="assistant.html" data-tooltip="SPIDY AI Assistant" title="SPIDY AI Assistant"><span class="nav-label">${icons.ai}<span class="nav-text">SPIDY AI Assistant</span></span></a>
         </div>
       </div>
     </nav>

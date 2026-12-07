@@ -1,0 +1,10 @@
+{
+  "provider": "AWS",
+  "resource_type": "EC2 Security Group",
+  "resource_id": "sg-example-redacted",
+  "issue": "SSH ingress is open to 0.0.0.0/0",
+  "port": 22,
+  "protocol": "tcp",
+  "environment": "production",
+  "service": "EC2 / VPC"
+}

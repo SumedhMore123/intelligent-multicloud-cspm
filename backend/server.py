@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import aws_credential_store
+from .ai_assistant import AssistantError, generate_reply, validate_messages
 from .auth import (
     AuthenticationError,
     OIDCAuthenticator,
@@ -351,6 +352,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "Request body must be valid JSON"})
         if not isinstance(body, dict):
             return self._send(400, {"error": "Request body must be an object"})
+
+        if path == "/api/assistant/chat":
+            if set(body) != {"messages"}:
+                return self._send(400, {"error": "Request must contain only messages"})
+            try:
+                messages = validate_messages(body["messages"])
+                reply = generate_reply(messages)
+            except AssistantError as error:
+                return self._send(error.status, {"error": error.message})
+            return self._send(200, {"reply": reply})
 
         if path == "/api/notifications/read":
             if body:

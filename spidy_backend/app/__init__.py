@@ -1,0 +1,2 @@
+"""SPIDY FastAPI application package."""
+

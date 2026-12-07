@@ -1,0 +1,20 @@
+{
+  "finding_id": "SYNF-000002",
+  "provider": "AZURE",
+  "service": "Virtual Network",
+  "resource_type": "Firewall Rule",
+  "finding_title": "Administrative port exposed to the internet",
+  "finding_description": "Administrative port exposed to the internet. Observed condition: ingress rule allows all sources on a sensitive port. This is a synthetic AZURE Virtual Network scenario for model development.",
+  "observed_pattern": "ingress rule allows all sources on a sensitive port",
+  "public_access": 0,
+  "internet_accessible": 1,
+  "encryption_enabled": 1,
+  "logging_enabled": 1,
+  "mfa_enforced": 1,
+  "least_privilege_enforced": 1,
+  "sensitive_data_present": 1,
+  "production_environment": 1,
+  "exploitability_1_to_5": 2,
+  "asset_criticality_1_to_5": 1,
+  "attack_path_reachable": 0
+}

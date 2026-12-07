@@ -3,5 +3,6 @@ azure-identity
 azure-mgmt-compute
 azure-mgmt-network
 google-cloud-compute
+google-genai>=1.0,<3.0.0
 pytest
 joserfc

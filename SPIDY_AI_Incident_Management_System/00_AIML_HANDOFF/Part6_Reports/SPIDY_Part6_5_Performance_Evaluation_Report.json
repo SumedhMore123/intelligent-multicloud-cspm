@@ -1,0 +1,631 @@
+{
+  "assistant": "Spidy",
+  "part": "6.5 Performance and Evaluation Testing",
+  "created_utc": "2026-12-07T05:17:28.613145+00:00",
+  "sklearn_runtime": "1.8.0",
+  "evaluation_status": "COMPLETED",
+  "supervised_models": {
+    "cspm_binary": {
+      "threshold": 0.05,
+      "n_test": 917,
+      "accuracy": 1.0,
+      "balanced_accuracy": 1.0,
+      "precision_positive_misconfigured": 1.0,
+      "recall_positive_misconfigured": 1.0,
+      "specificity_compliant": 1.0,
+      "macro_f1": 1.0,
+      "matthews_correlation": 1.0,
+      "roc_auc": 1.0,
+      "average_precision": 1.0,
+      "brier_score": 2.7344968948449963e-05,
+      "confusion_matrix_labels_0_1": [
+        [
+          150,
+          0
+        ],
+        [
+          0,
+          767
+        ]
+      ],
+      "classification_report": {
+        "Compliant": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 150.0
+        },
+        "Misconfigured": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 767.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 917.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 917.0
+        }
+      },
+      "majority_class_baseline_accuracy": 0.836423118865867,
+      "group_split_leaks": 0
+    },
+    "cspm_category": {
+      "n_test": 917,
+      "accuracy": 1.0,
+      "balanced_accuracy": 1.0,
+      "macro_f1": 1.0,
+      "weighted_f1": 1.0,
+      "labels": [
+        "API_SECURITY",
+        "BACKUP_RECOVERY",
+        "COMPLIANT",
+        "COMPUTE",
+        "CONTAINER",
+        "DATABASE",
+        "ENCRYPTION",
+        "IAM",
+        "KEY_MANAGEMENT",
+        "LOGGING_MONITORING",
+        "NETWORK",
+        "SECRETS",
+        "STORAGE"
+      ],
+      "confusion_matrix": [
+        [
+          65,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          71,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          150,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          47,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          61,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          47,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          79,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          74,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          79,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          76,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          54,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          71,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          43
+        ]
+      ],
+      "classification_report": {
+        "API_SECURITY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 65.0
+        },
+        "BACKUP_RECOVERY": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 71.0
+        },
+        "COMPLIANT": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 150.0
+        },
+        "COMPUTE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 47.0
+        },
+        "CONTAINER": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 61.0
+        },
+        "DATABASE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 47.0
+        },
+        "ENCRYPTION": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 79.0
+        },
+        "IAM": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 74.0
+        },
+        "KEY_MANAGEMENT": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 79.0
+        },
+        "LOGGING_MONITORING": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 76.0
+        },
+        "NETWORK": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 54.0
+        },
+        "SECRETS": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 71.0
+        },
+        "STORAGE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 43.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 917.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 917.0
+        }
+      }
+    },
+    "contextual_risk_regression": {
+      "n_test": 940,
+      "mae": 3.454377334397281,
+      "rmse": 4.323309090136959,
+      "r2": 0.9323241940545473,
+      "median_absolute_error": 3.042420634920628,
+      "mean_residual": -0.13949842142195892,
+      "residual_std": 4.321057935191526,
+      "within_5_points": 0.7638297872340426,
+      "within_10_points": 0.9840425531914894,
+      "group_split_leaks": 0,
+      "target_notice": "Target is a synthetic score generated by recipe IG-risk-v1; low error does not establish real-world compromise probability or business risk."
+    },
+    "iam_binary": {
+      "threshold": 0.32999999999999996,
+      "n_test": 150,
+      "accuracy": 0.96,
+      "balanced_accuracy": 0.9523809523809523,
+      "precision_positive_misconfigured": 0.9333333333333333,
+      "recall_positive_misconfigured": 0.9333333333333333,
+      "specificity_compliant": 0.9714285714285714,
+      "macro_f1": 0.9523809523809523,
+      "matthews_correlation": 0.9047619047619048,
+      "roc_auc": 0.9697354497354498,
+      "average_precision": 0.9697820659858966,
+      "brier_score": 0.031478642308812074,
+      "confusion_matrix_labels_0_1": [
+        [
+          102,
+          3
+        ],
+        [
+          3,
+          42
+        ]
+      ],
+      "classification_report": {
+        "Compliant": {
+          "precision": 0.9714285714285714,
+          "recall": 0.9714285714285714,
+          "f1-score": 0.9714285714285714,
+          "support": 105.0
+        },
+        "Misconfigured": {
+          "precision": 0.9333333333333333,
+          "recall": 0.9333333333333333,
+          "f1-score": 0.9333333333333333,
+          "support": 45.0
+        },
+        "accuracy": 0.96,
+        "macro avg": {
+          "precision": 0.9523809523809523,
+          "recall": 0.9523809523809523,
+          "f1-score": 0.9523809523809523,
+          "support": 150.0
+        },
+        "weighted avg": {
+          "precision": 0.96,
+          "recall": 0.96,
+          "f1-score": 0.96,
+          "support": 150.0
+        }
+      },
+      "split": "reproduced stratified 70/15/15, random_state=42",
+      "train_rows": 700,
+      "validation_rows": 150,
+      "test_rows": 150,
+      "excluded_label_metadata": [
+        "vulnerabilities"
+      ],
+      "majority_class_baseline_accuracy": 0.7
+    }
+  },
+  "rag_retrieval": {
+    "backend": "tfidf-cosine-fallback",
+    "index_records": 288,
+    "heldout_query_records": 72,
+    "evaluated_queries": 72,
+    "skipped_queries_without_proxy_relevant_index_record": 0,
+    "precision_at_5_proxy": 0.7166666666666667,
+    "recall_at_5_proxy": 0.8453373015873016,
+    "mrr_proxy": 0.7928240740740741,
+    "query_latency": {
+      "samples": 72,
+      "mean_ms": 9.67307209726995,
+      "median_p50_ms": 9.632319000274947,
+      "p95_ms": 18.0780933999813,
+      "max_ms": 21.814041000197903
+    },
+    "relevance_definition": "Weak metadata proxy: same provider + category + resource_type. This is not expert relevance judgment and not a benchmark of semantic answer quality.",
+    "notice": "Synthetic curated KB. RAG retrieval metrics are diagnostic only; a human-labeled relevance set is required for defensible production Recall@K/Precision@K."
+  },
+  "runtime_performance": {
+    "per_row_inference_latency": {
+      "cspm_binary": {
+        "samples": 100,
+        "mean_ms": 16.896184489987718,
+        "median_p50_ms": 11.038825499781524,
+        "p95_ms": 41.41871805036316,
+        "max_ms": 49.86735000011322
+      },
+      "cspm_category": {
+        "samples": 100,
+        "mean_ms": 13.140589739987263,
+        "median_p50_ms": 11.066286999948716,
+        "p95_ms": 23.923717099978603,
+        "max_ms": 30.291320999822346
+      },
+      "contextual_risk": {
+        "samples": 100,
+        "mean_ms": 36.22883843001091,
+        "median_p50_ms": 26.639389500132893,
+        "p95_ms": 63.74950520032598,
+        "max_ms": 160.23432300016793
+      },
+      "iam_binary": {
+        "samples": 100,
+        "mean_ms": 31.837415970007896,
+        "median_p50_ms": 26.665944500109617,
+        "p95_ms": 69.33029475021613,
+        "max_ms": 73.55815999972037
+      }
+    },
+    "batch_inference_throughput": {
+      "cspm_binary": {
+        "rows": 917,
+        "elapsed_seconds": 0.12928435799994986,
+        "rows_per_second": 7092.892088309365
+      },
+      "cspm_category": {
+        "rows": 917,
+        "elapsed_seconds": 0.1364330040000823,
+        "rows_per_second": 6721.247594896077
+      },
+      "contextual_risk": {
+        "rows": 940,
+        "elapsed_seconds": 0.07175611499997103,
+        "rows_per_second": 13099.928835338695
+      },
+      "iam_binary": {
+        "rows": 150,
+        "elapsed_seconds": 0.02486444100031804,
+        "rows_per_second": 6032.711533634774
+      }
+    },
+    "model_artifact_sizes_bytes": {
+      "cspm_binary_classifier.joblib": 81994,
+      "cspm_category_classifier.joblib": 226266,
+      "contextual_risk_regressor.joblib": 13052099,
+      "iam_misconfiguration_classifier.joblib": 6106
+    },
+    "total_model_artifact_size_bytes": 13366465,
+    "prompt_construction_latency_local_only": {
+      "samples": 50,
+      "mean_ms": 0.9101296400331194,
+      "median_p50_ms": 0.23747449995425995,
+      "p95_ms": 4.333689300119659,
+      "max_ms": 7.370233000074222
+    },
+    "actual_llm_provider_latency": {
+      "status": "NOT_MEASURED",
+      "reason": "No live LLM API call was made in this offline evaluation."
+    },
+    "live_cloud_connector_latency": {
+      "status": "NOT_MEASURED",
+      "reason": "No live cloud account was contacted."
+    }
+  },
+  "reproduction_vs_training_metadata": {
+    "cspm_binary": {
+      "accuracy": {
+        "saved_training_report_value": 1.0,
+        "reproduced_value": 1.0,
+        "absolute_difference": 0.0
+      },
+      "macro_f1": {
+        "saved_training_report_value": 1.0,
+        "reproduced_value": 1.0,
+        "absolute_difference": 0.0
+      },
+      "roc_auc": {
+        "saved_training_report_value": 1.0,
+        "reproduced_value": 1.0,
+        "absolute_difference": 0.0
+      },
+      "average_precision": {
+        "saved_training_report_value": 1.0,
+        "reproduced_value": 1.0,
+        "absolute_difference": 0.0
+      }
+    },
+    "cspm_category": {
+      "accuracy": {
+        "saved_training_report_value": 1.0,
+        "reproduced_value": 1.0,
+        "absolute_difference": 0.0
+      },
+      "macro_f1": {
+        "saved_training_report_value": 1.0,
+        "reproduced_value": 1.0,
+        "absolute_difference": 0.0
+      }
+    },
+    "contextual_risk_regression": {
+      "MAE": {
+        "saved_training_report_value": 3.454377334397281,
+        "reproduced_value": 3.454377334397281,
+        "absolute_difference": 0.0
+      },
+      "RMSE": {
+        "saved_training_report_value": 4.323309090136959,
+        "reproduced_value": 4.323309090136959,
+        "absolute_difference": 0.0
+      },
+      "R2": {
+        "saved_training_report_value": 0.9323241940545473,
+        "reproduced_value": 0.9323241940545473,
+        "absolute_difference": 0.0
+      }
+    },
+    "iam_binary": {
+      "accuracy": {
+        "saved_training_report_value": 0.96,
+        "reproduced_value": 0.96,
+        "absolute_difference": 0.0
+      },
+      "macro_f1": {
+        "saved_training_report_value": 0.9523809523809523,
+        "reproduced_value": 0.9523809523809523,
+        "absolute_difference": 0.0
+      },
+      "roc_auc": {
+        "saved_training_report_value": 0.9697354497354498,
+        "reproduced_value": 0.9697354497354498,
+        "absolute_difference": 0.0
+      },
+      "average_precision": {
+        "saved_training_report_value": 0.9697820659858966,
+        "reproduced_value": 0.9697820659858966,
+        "absolute_difference": 0.0
+      }
+    }
+  },
+  "data_and_metric_limitations": [
+    "CSPM and contextual-risk test partitions use the datasets' predefined recommended_split='test' values.",
+    "The IAM split reproduces the trainer's stratified 70/15/15 split with random_state=42.",
+    "All supervised labels are synthetic or scenario-defined; these metrics are not evidence of production detection accuracy.",
+    "The contextual risk target is generated by synthetic recipe IG-risk-v1, not observed compromise outcomes.",
+    "The IAM labels are synthetic benchmark labels; real IAM policy semantics require separate expert review.",
+    "RAG relevance uses same-provider/category/resource-type metadata as a weak proxy, not human relevance judgments.",
+    "Prompt-construction latency is measured locally; no actual LLM API latency or answer quality is measured.",
+    "No live cloud account is contacted; no cloud changes or rollback actions are performed.",
+    "Hardware and runtime conditions affect latency; repeat on the intended deployment environment before setting service-level objectives."
+  ],
+  "live_llm_api_called": false,
+  "live_provider_accounts_contacted": false,
+  "cloud_changes_performed": false,
+  "rollback_executed": false
+}

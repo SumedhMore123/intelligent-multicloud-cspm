@@ -1,0 +1,69 @@
+{
+  "generated_at": "2026-12-07T04:41:23.255552+00:00",
+  "job_count": 1,
+  "jobs": [
+    {
+      "job_id": "DRYRUN-229560386EA0",
+      "status": "DRY_RUN_READY",
+      "created_at": "2026-12-07T04:41:16.442409+00:00",
+      "requested_by": "spidy-demo",
+      "provider": "AWS",
+      "resource_id": "sg-spidy-demo",
+      "resource_type": "ec2_security_group",
+      "resource_name": "spidy-demo-sg",
+      "plan_fingerprint_sha256": "6fbb5d82a465f13ff8f12becdc7c111cebd09d9ad4a171eb45b5d8695cf35e74",
+      "validation_id": "VAL-5.5-DEMO",
+      "approval_request_id": "APR-5.5-DEMO",
+      "approval_reviewer": {
+        "request_id": "APR-5.5-DEMO",
+        "reviewed_by": "offline-demo-reviewer",
+        "reviewer_role": "security_admin",
+        "reviewed_at": null
+      },
+      "selected_alternative": {
+        "alternative_id": "ALT-01",
+        "title": "Restrict SSH ingress",
+        "score": 87.5
+      },
+      "steps": [
+        {
+          "step_number": 1,
+          "action_summary": "Restrict public SSH source range",
+          "description": "Change 0.0.0.0/0 to the approved source range after separate authorization.",
+          "executed": false
+        }
+      ],
+      "preflight": {
+        "provider_connector_health": "passed",
+        "exact_target_resource_lookup": "passed",
+        "part_4_5_validation": "passed",
+        "part_4_6_approval": "passed",
+        "plan_fingerprint_match": "passed"
+      },
+      "dry_run": true,
+      "execution_allowed": false,
+      "execution_performed": false,
+      "cloud_changes_performed": false,
+      "message": "Dry-run prepared. No cloud operation was executed."
+    }
+  ],
+  "audit_events": [
+    {
+      "event_id": "70a38510-b979-456e-a3b2-e7d607a5ee64",
+      "timestamp": "2026-12-07T04:41:16.442454+00:00",
+      "event_type": "DRY_RUN_JOB_PREPARED",
+      "job_id": "DRYRUN-229560386EA0",
+      "details": {
+        "provider": "AWS",
+        "resource_id": "sg-spidy-demo",
+        "plan_fingerprint_sha256": "6fbb5d82a465f13ff8f12becdc7c111cebd09d9ad4a171eb45b5d8695cf35e74",
+        "validation_id": "VAL-5.5-DEMO",
+        "approval_request_id": "APR-5.5-DEMO"
+      },
+      "previous_hash": "GENESIS",
+      "event_hash": "5a5d66b325d910a59107fe30b3009ffe7781445c7e521ec681e6ba36059c8916"
+    }
+  ],
+  "audit_chain_valid": true,
+  "live_cloud_changes_performed": false
+}

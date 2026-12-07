@@ -1,0 +1,31 @@
+{
+  "cspm_binary": {
+    "threshold_selected_on_validation": 0.05,
+    "accuracy": 1.0,
+    "precision_misconfigured": 1.0,
+    "recall_misconfigured": 1.0,
+    "macro_f1": 1.0,
+    "roc_auc": 1.0,
+    "average_precision": 1.0
+  },
+  "cspm_category": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "weighted_f1": 1.0
+  },
+  "contextual_risk_regression": {
+    "MAE": 3.454377334397281,
+    "RMSE": 4.323309090136959,
+    "R2": 0.9323241940545473
+  },
+  "iam_binary": {
+    "threshold_selected_on_validation": 0.32999999999999996,
+    "accuracy": 0.96,
+    "precision_misconfigured": 0.9333333333333333,
+    "recall_misconfigured": 0.9333333333333333,
+    "macro_f1": 0.9523809523809523,
+    "roc_auc": 0.9697354497354498,
+    "average_precision": 0.9697820659858966
+  },
+  "dataset_notice": "All supplied supervised labels are synthetic or scenario-defined; external validation is required."
+}

@@ -1,0 +1,23 @@
+{
+  "entity_type": "user",
+  "environment": "sandbox",
+  "num_statements": 4,
+  "num_allow": 3,
+  "num_deny": 1,
+  "has_wildcard_action": 1,
+  "has_wildcard_resource": 1,
+  "has_full_admin": 0,
+  "has_public_principal": 0,
+  "has_passrole_wildcard": 0,
+  "priv_esc_action_count": 0,
+  "has_mfa_condition": 0,
+  "has_ip_condition": 0,
+  "has_encryption_condition": 0,
+  "num_conditions": 1,
+  "uses_notaction": 1,
+  "total_action_count": 8,
+  "cross_account_trust": 0,
+  "mfa_enabled": 1,
+  "access_key_age_days": 277,
+  "is_prod": 0
+}

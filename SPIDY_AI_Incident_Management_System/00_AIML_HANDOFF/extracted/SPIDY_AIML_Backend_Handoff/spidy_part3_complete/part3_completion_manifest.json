@@ -1,0 +1,30 @@
+{
+  "assistant": "Spidy",
+  "scope": [
+    "Part 3.3 remaining ML-to-LLM integration",
+    "Part 3.4 remaining RAG-to-LLM integration"
+  ],
+  "knowledge_base_records": 360,
+  "providers": [
+    "AWS",
+    "AZURE",
+    "GCP"
+  ],
+  "categories": [
+    "API_SECURITY",
+    "BACKUP_RECOVERY",
+    "COMPLIANT",
+    "COMPUTE",
+    "CONTAINER",
+    "DATABASE",
+    "ENCRYPTION",
+    "IAM",
+    "KEY_MANAGEMENT",
+    "LOGGING_MONITORING",
+    "NETWORK",
+    "SECRETS",
+    "STORAGE"
+  ],
+  "model_sklearn_version": "1.8.0",
+  "data_notice": "Synthetic/scenario-defined development data; external validation required."
+}

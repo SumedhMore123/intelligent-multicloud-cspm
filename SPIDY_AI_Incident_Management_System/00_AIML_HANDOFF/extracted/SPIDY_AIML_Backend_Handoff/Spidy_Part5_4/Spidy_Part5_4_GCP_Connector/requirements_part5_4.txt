@@ -1,0 +1,4 @@
+google-auth>=2.30.0
+google-cloud-compute>=1.19.0
+google-cloud-storage>=2.16.0
+google-cloud-resource-manager>=1.12.0
