@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -67,6 +68,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.database = DatabaseManager(settings)
+    app.state.bridge_nonces = {}
+    app.state.bridge_nonce_lock = threading.Lock()
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,

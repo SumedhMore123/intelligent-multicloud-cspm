@@ -23,6 +23,21 @@ def _response(request: Request, settings: Settings, components: dict[str, Compon
     )
 
 
+def _aiml_component(request: Request) -> ComponentStatus:
+    registry = getattr(request.app.state, "aiml", None)
+    settings: Settings = request.app.state.settings
+    if not settings.aiml_enabled:
+        return ComponentStatus(status="disabled", detail="AIML integration is disabled by configuration.")
+    if registry is None:
+        return ComponentStatus(status="not_initialized", detail="AIML registry is not initialized.")
+    status = registry.status()
+    if status.get("available"):
+        return ComponentStatus(status="ready", detail=None)
+    if status.get("models_available") or status.get("rag_available"):
+        return ComponentStatus(status="partial", detail="Some AIML components are unavailable.")
+    return ComponentStatus(status="unavailable", detail=status.get("model_error") or status.get("rag_error") or "AIML components are unavailable.")
+
+
 @router.get("", response_model=HealthResponse, summary="Service health")
 async def health(request: Request) -> HealthResponse:
     settings: Settings = request.app.state.settings
@@ -31,7 +46,7 @@ async def health(request: Request) -> HealthResponse:
     return _response(request, settings, {
         "application": ComponentStatus(status="ok"),
         "database": ComponentStatus(status=db_status, detail="Not configured." if db_status == "not_initialized" else None),
-        "aiml": ComponentStatus(status="not_initialized", detail="Planned for Phase 5."),
+        "aiml": _aiml_component(request),
     })
 
 
@@ -49,12 +64,12 @@ async def readiness(request: Request) -> HealthResponse:
         return _response(request, settings, {
             "application": ComponentStatus(status="ready"),
             "database": ComponentStatus(status="not_initialized", detail="No database is configured."),
-            "aiml": ComponentStatus(status="not_initialized", detail="No models are initialized in Phase 4."),
+            "aiml": _aiml_component(request),
         })
     connected = database.check_connection()
     response = _response(request, settings, {
         "application": ComponentStatus(status="ready"),
         "database": ComponentStatus(status="ready" if connected else "unavailable", detail=None if connected else "Connectivity check failed."),
-        "aiml": ComponentStatus(status="not_initialized", detail="No models are initialized in Phase 4."),
+        "aiml": _aiml_component(request),
     })
     return response if connected else JSONResponse(status_code=503, content=response.model_dump())

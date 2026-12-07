@@ -8,7 +8,7 @@ from typing import Literal
 
 from sqlalchemy.engine import URL
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,8 +49,13 @@ class Settings(BaseSettings):
     oidc_client_id: str | None = None
     llm_provider: str | None = None
     llm_model: str | None = None
-    gemini_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("GEMINI_API_KEY", "SPIDY_GEMINI_API_KEY"),
+    )
     gemini_model: str | None = None
+    llm_timeout_seconds: int = Field(default=30, ge=5, le=300)
+    bridge_secret: SecretStr | None = None
     registration_enabled: bool = False
     aiml_enabled: bool = True
     aiml_handoff_root: Path | None = None
@@ -77,6 +82,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":
+        bridge_secret = self.bridge_secret.get_secret_value() if self.bridge_secret else ""
+        if bridge_secret and len(bridge_secret) < 32:
+            raise ValueError("SPIDY_BRIDGE_SECRET must contain at least 32 characters.")
         if self.environment == "production":
             if self.debug:
                 raise ValueError("debug must be false in production.")
@@ -95,7 +103,7 @@ class Settings(BaseSettings):
 
     @property
     def resolved_aiml_handoff_root(self) -> Path:
-        return (self.aiml_handoff_root or Path(__file__).resolve().parents[3] / "SPIDY_AI_Incident_Management_System" / "00_AIML_HANDOFF" / "extracted" / "SPIDY_AIML_Backend_Handoff" / "Spidy_Part6_1_No_Restart" / "Spidy_Part6_1_End_to_End_Integration").resolve()
+        return (self.aiml_handoff_root or Path(__file__).resolve().parents[1] / "aiml" / "handoff").resolve()
 
     @property
     def resolved_aiml_model_dir(self) -> Path:

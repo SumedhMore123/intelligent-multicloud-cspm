@@ -1,5 +1,7 @@
 """Database-backed Phase 6 business APIs; no cloud mutations or fabricated scans."""
 from __future__ import annotations
+import hashlib
+import json
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,6 +11,12 @@ from ..deps import get_db
 from ..auth_deps import current_user, require_roles
 from ...core.security import hash_password, issue_token, verify_password
 from ...db.models.domain import *
+from ...aiml.handoff.spidy_safety_policy import validate_remediation_plan
+from ...aiml.finding_analysis_service import (
+    FindingAnalysisError,
+    analyze_existing_finding as run_finding_analysis,
+    finding_owner_key,
+)
 
 router=APIRouter(tags=["business"])
 class Register(BaseModel): model_config=ConfigDict(extra="forbid"); email:str=Field(max_length=254); password:str=Field(min_length=12,max_length=256); display_name:str|None=Field(None,max_length=200)
@@ -25,7 +33,75 @@ class ApprovalIn(BaseModel): model_config=ConfigDict(extra="forbid"); remediatio
 class DecisionIn(BaseModel): model_config=ConfigDict(extra="forbid"); reason:str|None=Field(None,max_length=4000)
 def out(obj):
     return {c.name:getattr(obj,c.name) for c in obj.__table__.columns if c.name not in {"password_hash","credential_reference"}}
-def event(db, actor, action, entity): db.add(AuditEvent(actor_user_id=actor.id if actor else None,action=action,entity_type=entity.__tablename__,entity_id=entity.id,correlation_id="api",metadata_json={}))
+def _audit_digest(record):
+    payload = {
+        "previous_hash": record.previous_hash,
+        "actor_user_id": record.actor_user_id,
+        "action": record.action,
+        "entity_type": record.entity_type,
+        "entity_id": record.entity_id,
+        "correlation_id": record.correlation_id,
+        "event_at": record.event_at.isoformat(),
+        "metadata_json": record.metadata_json,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+def _verify_audit_chain(db):
+    previous_hash = "GENESIS"
+    records = db.scalars(select(AuditEvent).order_by(AuditEvent.event_at, AuditEvent.id))
+    for record in records:
+        if record.previous_hash != previous_hash or record.event_hash != _audit_digest(record):
+            return False
+        previous_hash = record.event_hash
+    return True
+
+def event(db, actor, action, entity):
+    db.flush()
+    previous = db.scalar(
+        select(AuditEvent)
+        .order_by(AuditEvent.event_at.desc(), AuditEvent.id.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    record = AuditEvent(
+        actor_user_id=actor.id if actor else None,
+        action=action,
+        entity_type=entity.__tablename__,
+        entity_id=entity.id,
+        correlation_id="api",
+        event_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        previous_hash=previous.event_hash if previous else "GENESIS",
+        metadata_json={},
+    )
+    record.event_hash = _audit_digest(record)
+    db.add(record)
+    db.flush()
+def _plan_fingerprint(plan):
+    try:
+        canonical = json.dumps(plan, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Remediation plan must contain finite JSON values.") from None
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+def _latest_validation(db, alternative):
+    return db.scalar(
+        select(RemediationValidation)
+        .where(RemediationValidation.alternative_id == alternative.id)
+        .order_by(RemediationValidation.created_at.desc())
+        .limit(1)
+    )
+
+def _require_current_eligible_validation(db, alternative):
+    validation = _latest_validation(db, alternative)
+    fingerprint = _plan_fingerprint(alternative.plan_json)
+    if (
+        validation is None
+        or validation.decision != "ELIGIBLE_FOR_APPROVAL"
+        or validation.plan_fingerprint != fingerprint
+    ):
+        raise HTTPException(409, "The current remediation plan has no matching approval-eligible validation.")
+    return validation
 @router.post("/auth/register",status_code=201)
 def register(body:Register,request:Request,db:Session=Depends(get_db)):
     if not request.app.state.settings.registration_enabled:
@@ -49,7 +125,8 @@ def accounts(db:Session=Depends(get_db),_:User=Depends(current_user)): return [o
 def add_account(body:AccountIn,db:Session=Depends(get_db),user:User=Depends(require_roles("Admin","Security Analyst"))):
     provider=db.scalar(select(CloudProvider).where(CloudProvider.code==body.provider))
     if not provider: provider=CloudProvider(code=body.provider,display_name=body.provider); db.add(provider); db.flush()
-    account=CloudAccount(provider_id=provider.id,external_account_id=body.external_account_id,display_name=body.display_name,environment=body.environment,credential_reference=body.credential_reference,metadata_json=body.metadata); db.add(account); event(db,user,"cloud_account.created",account); db.commit(); return out(account)
+    account_metadata={**body.metadata,"_owner_key":f"user:{user.id}"}
+    account=CloudAccount(provider_id=provider.id,external_account_id=body.external_account_id,display_name=body.display_name,environment=body.environment,credential_reference=body.credential_reference,metadata_json=account_metadata); db.add(account); event(db,user,"cloud_account.created",account); db.commit(); return out(account)
 @router.get("/cloud-accounts/{account_id}")
 def account(account_id:str,db:Session=Depends(get_db),_:User=Depends(current_user)):
     x=db.get(CloudAccount,account_id)
@@ -59,7 +136,16 @@ def account(account_id:str,db:Session=Depends(get_db),_:User=Depends(current_use
 def patch_account(account_id:str,body:AccountPatch,db:Session=Depends(get_db),user:User=Depends(require_roles("Admin","Security Analyst"))):
     x=db.get(CloudAccount,account_id)
     if not x: raise HTTPException(404,"Cloud account not found.")
-    for k,v in body.model_dump(exclude_none=True).items(): setattr(x,"metadata_json" if k=="metadata" else k,v)
+    values=body.model_dump(exclude_none=True)
+    if "metadata" in values:
+        existing=dict(x.metadata_json or {})
+        owner_key=existing.get("_owner_key")
+        existing.update(values["metadata"])
+        if owner_key:
+            existing["_owner_key"]=owner_key
+        x.metadata_json=existing
+        values.pop("metadata")
+    for k,v in values.items(): setattr(x,k,v)
     event(db,user,"cloud_account.updated",x); db.commit(); return out(x)
 @router.delete("/cloud-accounts/{account_id}",status_code=204)
 def disconnect_account(account_id:str,db:Session=Depends(get_db),user:User=Depends(require_roles("Admin"))):
@@ -196,18 +282,46 @@ def remediation_detail(remediation_id:str,db:Session=Depends(get_db),_:User=Depe
 def validate_remediation(remediation_id:str,db:Session=Depends(get_db),user:User=Depends(require_roles("Admin","Security Analyst","Incident Responder"))):
     r=db.get(RemediationRecommendation,remediation_id)
     if not r or not r.alternatives: raise HTTPException(404,"Remediation not found.")
-    a=r.alternatives[0]; decision="BLOCKED" if not a.plan_json else "ELIGIBLE_FOR_APPROVAL"; v=RemediationValidation(alternative_id=a.id,decision=decision,reasons_json=[] if a.plan_json else ["A concrete plan is required."],plan_fingerprint="phase6-pending-policy-adapter"); db.add(v); r.status="VALIDATED" if decision!="BLOCKED" else "BLOCKED"; event(db,user,"remediation.validated",r); db.commit(); return out(v)
+    a=r.alternatives[0]
+    account = r.finding.cloud_account
+    resource = r.finding.cloud_resource
+    try:
+        policy_result = validate_remediation_plan(
+            a.plan_json,
+            comparison=a.plan_json.get("comparison"),
+            context={
+                "provider": account.provider.code if account and account.provider else None,
+                "resource_id": resource.external_resource_id if resource else None,
+                "environment": account.environment if account else None,
+            },
+        )
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Remediation plan could not be validated.") from None
+    decision = policy_result["decision"]
+    reasons = [*policy_result["errors"], *policy_result["warnings"]]
+    v=RemediationValidation(
+        alternative_id=a.id,
+        decision=decision,
+        reasons_json=reasons,
+        plan_fingerprint=_plan_fingerprint(a.plan_json),
+    )
+    db.add(v)
+    r.status = "VALIDATED" if decision == "ELIGIBLE_FOR_APPROVAL" else decision
+    event(db,user,"remediation.validated",r)
+    db.commit()
+    return {**out(v),"checks":policy_result["checks"],"approval_required":True,"execution_allowed":False,"execution_status":"not_executed"}
 @router.post("/remediations/{remediation_id}/dry-run",status_code=202)
 def dry_run(remediation_id:str,db:Session=Depends(get_db),user:User=Depends(require_roles("Admin","Incident Responder"))):
     r=db.get(RemediationRecommendation,remediation_id)
     if not r: raise HTTPException(404,"Remediation not found.")
-    # A dry run requires a separately approved request; this endpoint intentionally does not execute it.
-    return {"remediation_id":r.id,"status":"NOT_STARTED","detail":"Create and approve an approval request first; cloud execution is disabled."}
+    return {"remediation_id":r.id,"status":"DISABLED","detail":"The offline handoff is dry-run-only. No execution job was created and cloud execution remains disabled.","execution_allowed":False,"cloud_changes_performed":False}
 @router.post("/approval-requests",status_code=201)
-def approval(body:ApprovalIn,db:Session=Depends(get_db),user:User=Depends(current_user)):
+def approval(body:ApprovalIn,db:Session=Depends(get_db),user:User=Depends(require_roles("Admin","Security Analyst","Incident Responder"))):
     r=db.get(RemediationRecommendation,body.remediation_id)
     if not r or not r.alternatives: raise HTTPException(404,"Remediation not found.")
-    a=r.alternatives[0]; x=ApprovalRequest(alternative_id=a.id,requester_user_id=user.id,status="PENDING",plan_fingerprint="phase6-pending-policy-adapter",expires_at=datetime.now(timezone.utc)+timedelta(hours=body.expires_in_hours)); db.add(x); event(db,user,"approval.requested",x); db.commit(); return out(x)
+    a=r.alternatives[0]
+    validation = _require_current_eligible_validation(db, a)
+    x=ApprovalRequest(alternative_id=a.id,requester_user_id=user.id,status="PENDING",plan_fingerprint=validation.plan_fingerprint,expires_at=datetime.now(timezone.utc)+timedelta(hours=body.expires_in_hours)); db.add(x); event(db,user,"approval.requested",x); db.commit(); return out(x)
 @router.get("/approval-requests")
 def approvals(status:str|None=None,db:Session=Depends(get_db),_:User=Depends(current_user)):
     q=select(ApprovalRequest); q=q.where(ApprovalRequest.status==status) if status else q; return [out(x) for x in db.scalars(q.order_by(ApprovalRequest.created_at.desc()))]
@@ -221,8 +335,14 @@ def decide(request_id:str,decision:str,body:DecisionIn,db:Session=Depends(get_db
     if decision not in {"approve","reject"}: raise HTTPException(404,"Not found.")
     x=db.get(ApprovalRequest,request_id)
     if not x: raise HTTPException(404,"Approval request not found.")
-    if x.status!="PENDING" or x.expires_at<datetime.now(timezone.utc): raise HTTPException(409,"Approval request is no longer pending.")
+    expires_at = x.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if x.status!="PENDING" or expires_at<datetime.now(timezone.utc): raise HTTPException(409,"Approval request is no longer pending.")
     if x.requester_user_id==user.id: raise HTTPException(403,"Requesters cannot approve their own request.")
+    if not x.alternative or x.plan_fingerprint != _plan_fingerprint(x.alternative.plan_json):
+        raise HTTPException(409,"The approved plan has changed since this request was created.")
+    _require_current_eligible_validation(db, x.alternative)
     x.status="APPROVED" if decision=="approve" else "REJECTED"; d=ApprovalDecision(approval_request_id=x.id,reviewer_user_id=user.id,decision=x.status,reason=body.reason); db.add(d); event(db,user,"approval."+decision,x); db.commit(); return {**out(x),"decision":out(d)}
 @router.get("/dashboard/severity-distribution")
 def severity_distribution(db:Session=Depends(get_db),_:User=Depends(current_user)): return dict(db.execute(select(SecurityFinding.severity,func.count()).group_by(SecurityFinding.severity)).all())
@@ -237,23 +357,33 @@ def analyze_incident(incident_id:str,request:Request,db:Session=Depends(get_db),
     incident=db.get(Incident,incident_id)
     if not incident: raise HTTPException(404,"Incident not found.")
     if not incident.findings: raise HTTPException(409,"Incident has no finding available for analysis.")
-    finding=incident.findings[0]; registry=request.app.state.aiml
-    run=AnalysisRun(finding_id=finding.id,request_id=request.headers.get("X-Request-ID","api"),status="RUNNING")
-    db.add(run); db.flush()
-    if not registry.available:
-        run.status="UNAVAILABLE"; run.completed_at=datetime.now(timezone.utc); run.warnings_json=["AIML models are unavailable; no prediction was generated."]; run.error_code="aiml_unavailable"; event(db,user,"incident.analysis_unavailable",run); db.commit(); return {"analysis_run":out(run),"available":False}
-    # The available Phase 5 registry is invoked only with fields actually present.
+    finding=incident.findings[0]
+    owner_key=finding_owner_key(finding.cloud_account)
+    if not owner_key or owner_key != f"user:{user.id}":
+        raise HTTPException(404,"Incident finding not found.")
     try:
-        result=registry.predictor.analyze_cloud_finding({"finding_id":finding.id,"provider":finding.cloud_account.provider.code,"service":finding.service or "UNKNOWN","resource_type":finding.resource_type or "UNKNOWN","finding_title":finding.rule_id,"finding_description":finding.description,"observed_pattern":str(finding.evidence_json)})
-        classification=result["classification"]; risk=result["risk_assessment"]
-        db.add(MLPrediction(finding_id=finding.id,analysis_run_id=run.id,model_name="cspm_binary_classifier",model_version=registry.metadata.get("sklearn_version"),predicted_classification=classification.get("status"),predicted_category=classification.get("predicted_category"),probability=classification.get("misconfiguration_probability"),decision_threshold=classification.get("decision_threshold"),metadata_json=classification))
-        db.add(RiskAssessment(finding_id=finding.id,analysis_run_id=run.id,model_name="contextual_risk_regressor",model_version=registry.metadata.get("sklearn_version"),synthetic_risk_score=risk["synthetic_risk_score"],scale=risk["scale"],metadata_json=risk)); run.status="COMPLETED"; run.completed_at=datetime.now(timezone.utc); event(db,user,"incident.analyzed",run); db.commit(); return {"analysis_run":out(run),"available":True}
+        result=run_finding_analysis(
+            db,
+            finding,
+            request.app.state.aiml,
+            request.headers.get("X-Request-ID","api"),
+        )
+        db.commit()
+        return {"analysis_run":result["analysis_run"],"available":result["processing_status"]!="UNAVAILABLE","result":result}
+    except FindingAnalysisError as exc:
+        db.rollback()
+        raise HTTPException(exc.status_code,{"code":exc.code,"message":exc.message}) from None
     except Exception:
-        run.status="FAILED"; run.completed_at=datetime.now(timezone.utc); run.error_code="analysis_failed"; run.warnings_json=["Analysis failed without producing a result."]; event(db,user,"incident.analysis_failed",run); db.commit(); raise HTTPException(503,"AIML analysis could not be completed.")
+        db.rollback()
+        raise HTTPException(503,"AIML analysis could not be completed.") from None
 @router.get("/incidents/{incident_id}/analysis")
-def incident_analysis(incident_id:str,db:Session=Depends(get_db),_:User=Depends(current_user)):
+def incident_analysis(incident_id:str,db:Session=Depends(get_db),user:User=Depends(current_user)):
     incident=db.get(Incident,incident_id)
     if not incident: raise HTTPException(404,"Incident not found.")
-    ids=[f.id for f in incident.findings]
+    ids=[
+        f.id for f in incident.findings
+        if finding_owner_key(f.cloud_account)==f"user:{user.id}"
+    ]
+    if not ids: raise HTTPException(404,"Incident analysis not found.")
     runs=list(db.scalars(select(AnalysisRun).where(AnalysisRun.finding_id.in_(ids)).order_by(AnalysisRun.started_at.desc()))) if ids else []
     return {"items":[out(x) for x in runs]}

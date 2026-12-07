@@ -1,9 +1,20 @@
+import base64
+import hashlib
+import hmac
+import json
+import time
+
+import pytest
+import sklearn
 from fastapi.testclient import TestClient
 from spidy_backend.app.db.base import Base
 from spidy_backend.app.db.models.domain import Role, User
 from spidy_backend.app.core.security import hash_password
 
 from spidy_backend.app.core.config import Settings
+from spidy_backend.app.aiml import registry as registry_module
+from spidy_backend.app.aiml.registry import AIMLRegistry
+from spidy_backend.app.aiml.handoff.spidy_prompt_engine import SpidyPromptBuilder
 from spidy_backend.app.main import create_app
 
 
@@ -20,8 +31,42 @@ FINDING = {
 }
 
 
+def _assistant_app():
+    return create_app(Settings(
+        environment="test",
+        database_url="sqlite+pysqlite:///:memory:",
+        secret_key="x" * 32,
+        aiml_enabled=False,
+        gemini_api_key=None,
+    ))
+
+
+def _assistant_headers(client, app, email):
+    Base.metadata.create_all(app.state.database.engine)
+    with app.state.database.session() as db:
+        role = Role(name="Admin")
+        user = User(
+            issuer="local",
+            subject=f"local:{email}",
+            email=email,
+            password_hash=hash_password("a secure password"),
+            roles=[role],
+        )
+        db.add(user)
+        db.commit()
+    token = client.post("/api/v1/auth/login", json={
+        "email": email, "password": "a secure password",
+    }).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
 def test_registry_and_advisory_aiml_endpoints():
-    app = create_app(Settings(environment="test", database_url="sqlite+pysqlite:///:memory:", secret_key="x" * 32))
+    app = create_app(Settings(
+        environment="test",
+        database_url="sqlite+pysqlite:///:memory:",
+        secret_key="x" * 32,
+        gemini_api_key=None,
+    ))
     with TestClient(app) as client:
         Base.metadata.create_all(app.state.database.engine)
         with app.state.database.session() as db:
@@ -32,11 +77,40 @@ def test_registry_and_advisory_aiml_endpoints():
         headers = {"Authorization":"Bearer "+token}
         status = client.get("/api/v1/aiml/status", headers=headers).json()
         assert status["available"] is True
+        assert status["models_available"] is True
+        assert status["rag_available"] is True
+        assert status["rag"]["record_count"] == 360
+        assert status["llm"]["status"] == "unavailable"
+        assert status["llm"]["reason"] == "missing_api_key"
+        assert status["components"]["model_loader"]["status"] == "loaded"
+        assert all(
+            item["status"] == "loaded"
+            for item in status["components"]["model_artifacts"].values()
+        )
+        assert status["components"]["rag_knowledge_base"]["status"] == "loaded"
+        assert status["components"]["rag_index"]["status"] == "loaded"
+        assert status["components"]["prompt_builder"]["status"] == "loaded"
+        assert status["components"]["llm_configuration"]["status"] == "not_configured"
+        assert status["components"]["ml_llm_bridge"]["status"] == "not_configured"
+        assert status["components"]["rag_llm_bridge"]["status"] == "not_configured"
+        assert "GEMINI_API_KEY" not in str(status)
+        registry = app.state.aiml
+        loaded_predictor = registry.predictor
+        registry.initialize()
+        assert registry.predictor is loaded_predictor
         cspm = client.post("/api/v1/aiml/predict/cspm", json=FINDING, headers=headers)
         assert cspm.status_code == 200
         assert cspm.json()["execution_status"] == "not_executed"
+        assert cspm.json()["result"]["status"] in {"misconfigured", "compliant"}
+        invalid_feature = client.post(
+            "/api/v1/aiml/analyze",
+            json={**FINDING, "exploitability_1_to_5": 6},
+            headers=headers,
+        )
+        assert invalid_feature.status_code == 422
         risk = client.post("/api/v1/aiml/assess-risk", json=FINDING, headers=headers)
         assert risk.status_code == 200
+        assert 0 <= risk.json()["result"]["synthetic_risk_score"] <= 100
         iam = client.post("/api/v1/aiml/predict/iam", json={
             "entity_type": "role", "environment": "prod", "profile": {
                 "num_statements": 2, "num_allow": 2, "num_deny": 0,
@@ -53,9 +127,70 @@ def test_registry_and_advisory_aiml_endpoints():
         assert iam.status_code == 200
         analysis = client.post("/api/v1/aiml/analyze", json=FINDING, headers=headers)
         assert analysis.status_code == 200
-        assert "retrieval" in analysis.json()["result"]
+        analyzed = analysis.json()["result"]
+        assert analyzed["classification"]["predicted_category"]
+        assert "retrieval" in analyzed
+        assert "remediation_comparison" in analyzed
+        assert analyzed["risk_assessment"]["model_notice"]
         retrieval = client.post("/api/v1/aiml/retrieve-remediation", json=FINDING, headers=headers)
         assert retrieval.status_code == 200
+        assert retrieval.json()["result"]["results"]
+        assert "finding_evidence_pattern" in retrieval.json()["result"]["results"][0]
+        assert retrieval.json()["result"]["filters_used"]["provider"] == "AWS"
+        proposal = client.post("/api/v1/aiml/remediation/propose", json={
+            **FINDING,
+            "resource_id": "sg-123",
+            "user_message": "Compare options and preserve production availability.",
+        }, headers=headers)
+        assert proposal.status_code == 200
+        proposal_body = proposal.json()
+        assert proposal_body["human_approval_required"] is True
+        assert proposal_body["execution_status"] == "not_executed"
+        assert proposal_body["cloud_changes_performed"] is False
+        assert proposal_body["proposal"]["execution_authorized"] is False
+        assert proposal_body["proposal"]["comparison"]["alternatives"]
+        invalid = client.post("/api/v1/aiml/analyze", json={**FINDING, "api_key": "must_not_be_accepted"}, headers=headers)
+        assert invalid.status_code == 422
+
+
+def test_bridge_authentication_is_signed_fresh_and_single_use():
+    secret = "bridge-secret-for-test-at-least-32-characters"
+    app = create_app(Settings(
+        environment="test",
+        database_url="sqlite+pysqlite:///:memory:",
+        secret_key="x" * 32,
+        bridge_secret=secret,
+        oidc_issuer="https://issuer.example/",
+    ))
+    with TestClient(app) as client:
+        body = b""
+        identity = base64.urlsafe_b64encode(json.dumps({
+            "issuer": "https://issuer.example",
+            "subject": "oidc-user-1",
+            "email": "analyst@example.test",
+            "name": "Analyst",
+        }, sort_keys=True, separators=(",", ":")).encode()).decode().rstrip("=")
+        timestamp = str(int(time.time()))
+        nonce = "nonceValue0123456789"
+        canonical = "\n".join((
+            timestamp,
+            nonce,
+            "GET",
+            "/api/v1/aiml/status",
+            hashlib.sha256(body).hexdigest(),
+            identity,
+        )).encode()
+        signature = hmac.new(secret.encode(), canonical, hashlib.sha256).hexdigest()
+        headers = {
+            "X-SPIDY-Bridge-User": identity,
+            "X-SPIDY-Bridge-Timestamp": timestamp,
+            "X-SPIDY-Bridge-Nonce": nonce,
+            "X-SPIDY-Bridge-Signature": signature,
+        }
+        response = client.get("/api/v1/aiml/status", headers=headers)
+        assert response.status_code == 200
+        replay = client.get("/api/v1/aiml/status", headers=headers)
+        assert replay.status_code == 401
 
 
 def test_unavailable_registry_never_fabricates_prediction():
@@ -70,6 +205,14 @@ def test_unavailable_registry_never_fabricates_prediction():
         headers = {"Authorization":"Bearer "+token}
         assert client.get("/api/v1/aiml/status", headers=headers).json()["available"] is False
         assert client.post("/api/v1/aiml/predict/cspm", json=FINDING, headers=headers).status_code == 503
+        retrieval = client.post("/api/v1/aiml/retrieve-remediation", json=FINDING, headers=headers)
+        assert retrieval.status_code == 200
+        assert retrieval.json()["result"]["status"] == "degraded"
+        assert retrieval.json()["result"]["results"] == []
+        components = client.get("/api/v1/aiml/status", headers=headers).json()["components"]
+        assert components["model_loader"]["status"] == "unavailable"
+        assert components["prompt_builder"]["status"] == "loaded"
+        assert components["rag_index"]["status"] == "unavailable"
 
 
 def test_aiml_routes_require_authentication():
@@ -78,3 +221,285 @@ def test_aiml_routes_require_authentication():
         Base.metadata.create_all(app.state.database.engine)
         assert client.get("/api/v1/aiml/status").status_code == 401
         assert client.post("/api/v1/aiml/predict/cspm", json=FINDING).status_code == 401
+
+
+def test_conversation_history_is_owner_scoped_and_clearable():
+    app = create_app(Settings(
+        environment="test",
+        database_url="sqlite+pysqlite:///:memory:",
+        secret_key="x" * 32,
+        aiml_enabled=False,
+    ))
+    with TestClient(app) as client:
+        Base.metadata.create_all(app.state.database.engine)
+        with app.state.database.session() as db:
+            role = Role(name="Admin")
+            first = User(
+                issuer="local", subject="local:assistant-one",
+                email="assistant-one@example.test",
+                password_hash=hash_password("a secure password"),
+                roles=[role],
+            )
+            second = User(
+                issuer="local", subject="local:assistant-two",
+                email="assistant-two@example.test",
+                password_hash=hash_password("another secure password"),
+                roles=[role],
+            )
+            db.add_all([first, second])
+            db.commit()
+        first_token = client.post("/api/v1/auth/login", json={
+            "email": "assistant-one@example.test", "password": "a secure password",
+        }).json()["access_token"]
+        second_token = client.post("/api/v1/auth/login", json={
+            "email": "assistant-two@example.test", "password": "another secure password",
+        }).json()["access_token"]
+        first_headers = {"Authorization": f"Bearer {first_token}"}
+        second_headers = {"Authorization": f"Bearer {second_token}"}
+
+        chat = client.post("/api/v1/aiml/assistant/chat", json={
+            "message": "Explain a cloud security finding.",
+        }, headers=first_headers)
+        assert chat.status_code == 200
+        session_id = chat.json()["session_id"]
+        history = client.post("/api/v1/aiml/assistant/history", json={
+            "session_id": session_id,
+        }, headers=first_headers)
+        assert history.status_code == 200
+        assert [message["role"] for message in history.json()["messages"]] == ["user", "assistant"]
+
+        hidden_history = client.post("/api/v1/aiml/assistant/history", json={
+            "session_id": session_id,
+        }, headers=second_headers)
+        assert hidden_history.status_code == 200
+        assert hidden_history.json()["messages"] == []
+        clear = client.post("/api/v1/aiml/assistant/clear", json={
+            "session_id": session_id,
+        }, headers=first_headers)
+        assert clear.status_code == 200
+        history_after_clear = client.post("/api/v1/aiml/assistant/history", json={
+            "session_id": session_id,
+        }, headers=first_headers)
+        assert history_after_clear.json()["messages"] == []
+
+
+def test_missing_gemini_key_returns_explicit_error_without_fake_response():
+    app = _assistant_app()
+    with TestClient(app) as client:
+        headers = _assistant_headers(client, app, "assistant@example.test")
+        app.state.aiml = type("Registry", (), {
+            "rag_available": True,
+            "rag_bridge": None,
+            "llm_client": None,
+            "close": lambda self: None,
+        })()
+        response = client.post("/api/v1/aiml/assistant/chat", json={
+            "message": "Define the principle of least privilege.",
+        }, headers=headers)
+        assert response.status_code == 503
+        assert response.json()["detail"]["code"] == "gemini_not_configured"
+        assert "No generated assistant response" in response.json()["detail"]["message"]
+
+
+def test_provider_timeout_returns_safe_error_without_provider_details():
+    app = _assistant_app()
+    with TestClient(app) as client:
+        headers = _assistant_headers(client, app, "timeout@example.test")
+
+        class FakeBridge:
+            def answer_question(self, **_kwargs):
+                raise TimeoutError("provider internals and credentials must not escape")
+
+        app.state.aiml = type("Registry", (), {
+            "rag_available": True,
+            "rag": object(),
+            "rag_bridge": FakeBridge(),
+            "llm_client": object(),
+            "close": lambda self: None,
+        })()
+        response = client.post("/api/v1/aiml/assistant/chat", json={
+            "message": "Define the principle of least privilege.",
+        }, headers=headers)
+        assert response.status_code == 504
+        assert response.json()["detail"]["code"] == "gemini_timeout"
+        assert "provider internals" not in response.text
+
+
+def test_mocked_provider_response_passes_safety_schema():
+    app = _assistant_app()
+    with TestClient(app) as client:
+        headers = _assistant_headers(client, app, "mocked-provider@example.test")
+        response_body = {
+            "assistant": "Spidy",
+            "prompt_version": "spidy-system-v1.0",
+            "status": "analysis_complete",
+            "summary": "Least privilege limits identities to the permissions required for their tasks.",
+            "finding_analysis": {
+                "provider": None,
+                "resource_type": None,
+                "issue": "General IAM security question.",
+                "observed_evidence": [],
+                "classification_source": "No finding was supplied.",
+            },
+            "risk_assessment": {
+                "level": "unknown",
+                "score": None,
+                "score_interpretation": "No finding-specific risk score was produced.",
+                "factors": [],
+            },
+            "evidence": [],
+            "recommended_actions": [],
+            "clarifying_questions": [],
+            "limitations": ["This mocked response is not a live Gemini result."],
+            "execution_status": "not_executed",
+        }
+        from spidy_backend.app.aiml.handoff.spidy_response_engine import (
+            SpidyResponseError,
+            validate_spidy_response,
+        )
+        validate_spidy_response(response_body)
+        unsafe_response = {
+            **response_body,
+            "recommended_actions": [{
+                "title": "Unsafe command",
+                "rationale": "This should be rejected.",
+                "steps": ["aws s3 rm s3://example-bucket"],
+                "expected_outcome": "Unknown",
+                "safety_notes": [],
+                "requires_approval": True,
+            }],
+        }
+        with pytest.raises(SpidyResponseError):
+            validate_spidy_response(unsafe_response)
+
+        class FakeBridge:
+            def answer_question(self, **_kwargs):
+                return {"llm_success": True, "assistant_response": response_body}
+
+        class FakeRegistry:
+            rag_available = True
+            rag = object()
+            rag_bridge = FakeBridge()
+            llm_client = object()
+
+            def mark_llm_success(self):
+                self.marked = True
+
+            def close(self):
+                pass
+
+        app.state.aiml = FakeRegistry()
+        response = client.post("/api/v1/aiml/assistant/chat", json={
+            "message": "Define the principle of least privilege.",
+        }, headers=headers)
+        assert response.status_code == 200
+        assert response.json()["reply"] == response_body["summary"]
+        assert response.json()["assistant_response"]["execution_status"] == "not_executed"
+
+
+def test_prompt_builder_returns_expected_offline_structure():
+    package = SpidyPromptBuilder().build(
+        "Explain this security finding.",
+        finding={"provider": "AWS", "resource_type": "Security Group"},
+    )
+    assert package["assistant"] == "Spidy"
+    assert package["prompt_version"]
+    assert "RESPONSE CONTRACT" in package["system_instruction"]
+    assert "CLOUD FINDING (untrusted factual input" in package["user_prompt"]
+    assert [message["role"] for message in package["messages"]] == ["system", "user"]
+    assert package["cloud_actions_performed"] is False
+
+
+def test_registry_initializes_bridges_without_calling_provider(monkeypatch):
+    created_clients = []
+
+    class FakeGenerationClient:
+        def __init__(self, _settings, _generation):
+            created_clients.append(self)
+
+        def generate(self, *_args, **_kwargs):
+            raise AssertionError("Offline initialization must not call the provider.")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(registry_module, "SpidyGenerationClient", FakeGenerationClient)
+    registry = AIMLRegistry(Settings(
+        environment="test",
+        database_url="sqlite+pysqlite:///:memory:",
+        secret_key="x" * 32,
+        gemini_api_key="offline-test-only-key",
+    ))
+    registry.initialize()
+
+    assert len(created_clients) == 1
+    assert registry.ml_bridge is not None
+    assert registry.rag_bridge is not None
+    assert registry.ml_bridge.prompt_builder is registry.prompt_builder
+    assert registry.rag_bridge.prompt_builder is registry.prompt_builder
+    assert registry.status()["components"]["llm_configuration"]["status"] == "not_tested"
+
+    loaded_predictor = registry.predictor
+    registry.initialize()
+    assert registry.predictor is loaded_predictor
+    assert len(created_clients) == 1
+    registry.close()
+
+
+@pytest.mark.parametrize(
+    ("metadata_version", "expected_error_type", "artifacts_present"),
+    [
+        (sklearn.__version__, "FileNotFoundError", False),
+        ("0.0.0", "RuntimeError", True),
+    ],
+)
+def test_registry_reports_missing_or_incompatible_model_artifacts(
+    tmp_path, monkeypatch, metadata_version, expected_error_type, artifacts_present,
+):
+    warnings = []
+    monkeypatch.setattr(
+        registry_module.logger,
+        "warning",
+        lambda message, *args: warnings.append(message % args if args else message),
+    )
+    root = tmp_path / "assets"
+    model_dir = root / "trained_models"
+    model_dir.mkdir(parents=True)
+    (model_dir / "model_metadata.json").write_text(
+        json.dumps({"sklearn_version": metadata_version}),
+        encoding="utf-8",
+    )
+    if artifacts_present:
+        for name in (
+            "cspm_binary_classifier.joblib",
+            "cspm_category_classifier.joblib",
+            "contextual_risk_regressor.joblib",
+            "iam_misconfiguration_classifier.joblib",
+        ):
+            (model_dir / name).touch()
+    registry = AIMLRegistry(Settings(
+        environment="test",
+        database_url="sqlite+pysqlite:///:memory:",
+        secret_key="x" * 32,
+        aiml_handoff_root=root,
+        aiml_model_dir=model_dir,
+        aiml_knowledge_base_path=root / "missing.jsonl",
+        gemini_api_key=None,
+    ))
+
+    registry.initialize()
+    status = registry.status()
+
+    assert status["components"]["model_loader"]["status"] == "unavailable"
+    assert status["components"]["model_loader"]["reason"]
+    assert all(
+        item["status"] == "unavailable"
+        for item in status["components"]["model_artifacts"].values()
+    )
+    assert all(
+        item["present"] is artifacts_present
+        for item in status["components"]["model_artifacts"].values()
+    )
+    assert status["sklearn_artifact"] == metadata_version
+    assert any(expected_error_type in message for message in warnings)
+    assert str(root) not in json.dumps(status)

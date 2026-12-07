@@ -167,6 +167,35 @@ class RiskAssessment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     metadata_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
 
+class AssistantConversation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "assistant_conversations"
+    owner_key: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    state_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    messages: Mapped[list["AssistantMessage"]] = relationship(
+        back_populates="conversation",
+        cascade="all, delete-orphan",
+        order_by="AssistantMessage.sequence",
+        passive_deletes=True,
+    )
+
+
+class AssistantMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "assistant_messages"
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("assistant_conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    conversation: Mapped[AssistantConversation] = relationship(back_populates="messages")
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "sequence", name="uq_assistant_message_sequence"),
+    )
+
+
 class Incident(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "incidents"
     incident_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)

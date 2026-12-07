@@ -1,14 +1,22 @@
 """OIDC-protected dashboard and read-only scanner API."""
 
 import json
+import base64
+import hashlib
+import hmac
 import logging
+import os
+import secrets
+import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
+from urllib.error import HTTPError, URLError
+from urllib.request import Request as URLRequest, urlopen
 
 from . import aws_credential_store
-from .ai_assistant import AssistantError, generate_reply, validate_messages
 from .auth import (
     AuthenticationError,
     OIDCAuthenticator,
@@ -41,6 +49,14 @@ SCAN_FIELDS = {
     "provider",
 }
 CLOUD_ONBOARDING_PATH = "/code/settings.html?onboarding=1#cloud-connections"
+AIML_PROXY_ROUTES = {
+    "/api/assistant/chat": ("POST", "/aiml/assistant/chat"),
+    "/api/assistant/clear": ("POST", "/aiml/assistant/clear"),
+    "/api/assistant/history": ("POST", "/aiml/assistant/history"),
+    "/api/aiml/analyze": ("POST", "/aiml/analyze"),
+    "/api/aiml/remediation/propose": ("POST", "/aiml/remediation/propose"),
+    "/api/aiml/retrieve-remediation": ("POST", "/aiml/retrieve-remediation"),
+}
 
 
 def login_landing_path(subject, requested_path):
@@ -183,6 +199,73 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return not origin or origin in ALLOWED_ORIGINS
 
+    def _proxy_aiml(self, method, route, body, user):
+        secret = os.getenv("SPIDY_BRIDGE_SECRET", "").strip()
+        issuer = getattr(authenticator, "issuer", "").rstrip("/")
+        if len(secret) < 32 or not issuer:
+            return self._send(503, {
+                "error": "The SPIDY AI service bridge is not configured."
+            })
+
+        identity = {
+            "issuer": issuer,
+            "subject": user.get("sub", ""),
+            "email": user.get("email", ""),
+            "name": user.get("name", ""),
+        }
+        identity_json = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        identity_header = base64.urlsafe_b64encode(identity_json).decode("ascii").rstrip("=")
+        timestamp = str(int(time.time()))
+        nonce = secrets.token_urlsafe(16)
+        base_url = os.getenv("SPIDY_AIML_API_URL", "http://127.0.0.1:8080/api/v1").rstrip("/")
+        target_url = f"{base_url}{route}"
+        target = urlsplit(target_url)
+        if target.scheme not in {"http", "https"} or not target.netloc or target.username or target.password:
+            return self._send(503, {"error": "The SPIDY AI service URL is invalid."})
+
+        canonical = "\n".join((
+            timestamp,
+            nonce,
+            method,
+            target.path,
+            hashlib.sha256(body).hexdigest(),
+            identity_header,
+        )).encode("utf-8")
+        signature = hmac.new(secret.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "X-SPIDY-Bridge-User": identity_header,
+            "X-SPIDY-Bridge-Timestamp": timestamp,
+            "X-SPIDY-Bridge-Nonce": nonce,
+            "X-SPIDY-Bridge-Signature": signature,
+        }
+        request = URLRequest(target_url, data=body if method == "POST" else None, headers=headers, method=method)
+        try:
+            timeout = min(max(int(os.getenv("SPIDY_AIML_PROXY_TIMEOUT_SECONDS", "35")), 5), 300)
+        except ValueError:
+            timeout = 35
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                status = response.status
+                raw = response.read(1024 * 1024)
+        except HTTPError as error:
+            status = error.code
+            raw = error.read(1024 * 1024)
+        except (socket.timeout, TimeoutError):
+            return self._send(504, {"error": "The SPIDY AI service timed out."})
+        except URLError as error:
+            if isinstance(error.reason, (socket.timeout, TimeoutError)):
+                return self._send(504, {"error": "The SPIDY AI service timed out."})
+            return self._send(503, {"error": "The SPIDY AI service is unavailable."})
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return self._send(502, {"error": "The SPIDY AI service returned an invalid response."})
+        if not isinstance(payload, dict):
+            return self._send(502, {"error": "The SPIDY AI service returned an invalid response."})
+        return self._send(status, payload)
+
     def do_OPTIONS(self):
         path = urlsplit(self.path).path
         origin = self.headers.get("Origin")
@@ -255,6 +338,8 @@ class Handler(BaseHTTPRequestHandler):
         _, user = self._session()
         if user is None:
             return self._send(401, {"error": "Authentication required"})
+        if path == "/api/aiml/status":
+            return self._proxy_aiml("GET", "/aiml/status", b"", user)
         if path == "/api/auth/cloud-config":
             try:
                 configurations = authenticator.load_cloud_configs(user["sub"])
@@ -353,15 +438,12 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             return self._send(400, {"error": "Request body must be an object"})
 
-        if path == "/api/assistant/chat":
-            if set(body) != {"messages"}:
-                return self._send(400, {"error": "Request must contain only messages"})
-            try:
-                messages = validate_messages(body["messages"])
-                reply = generate_reply(messages)
-            except AssistantError as error:
-                return self._send(error.status, {"error": error.message})
-            return self._send(200, {"reply": reply})
+        proxy = AIML_PROXY_ROUTES.get(path)
+        if proxy:
+            method, route = proxy
+            if method != "POST":
+                return self._send(405, {"error": "Method not allowed"})
+            return self._proxy_aiml(method, route, json.dumps(body, separators=(",", ":")).encode("utf-8"), user)
 
         if path == "/api/notifications/read":
             if body:

@@ -1,0 +1,188 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "assistant",
+    "prompt_version",
+    "status",
+    "summary",
+    "finding_analysis",
+    "risk_assessment",
+    "evidence",
+    "recommended_actions",
+    "clarifying_questions",
+    "limitations",
+    "execution_status"
+  ],
+  "properties": {
+    "assistant": {
+      "const": "Spidy"
+    },
+    "prompt_version": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "analysis_complete",
+        "needs_clarification",
+        "insufficient_evidence",
+        "review_required"
+      ]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "finding_analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "resource_type",
+        "issue",
+        "observed_evidence",
+        "classification_source"
+      ],
+      "properties": {
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resource_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "issue": {
+          "type": "string"
+        },
+        "observed_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "classification_source": {
+          "type": "string"
+        }
+      }
+    },
+    "risk_assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level",
+        "score",
+        "score_interpretation",
+        "factors"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "unknown"
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "score_interpretation": {
+          "type": "string"
+        },
+        "factors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "relevance",
+          "limitations"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "relevance": {
+            "type": "string"
+          },
+          "limitations": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "recommended_actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "rationale",
+          "steps",
+          "expected_outcome",
+          "safety_notes",
+          "requires_approval"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expected_outcome": {
+            "type": "string"
+          },
+          "safety_notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requires_approval": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "clarifying_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "execution_status": {
+      "const": "not_executed"
+    }
+  }
+}

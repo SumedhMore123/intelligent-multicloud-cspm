@@ -31,8 +31,9 @@ def test_liveness_health_and_readiness_are_truthful(client):
     health = client.get("/api/v1/health")
     assert health.status_code == 200
     assert health.json()["components"]["database"]["status"] == "not_initialized"
+    assert health.json()["components"]["aiml"]["status"] == "ready"
     assert client.get("/api/v1/health/live").json()["components"]["application"]["status"] == "ok"
-    assert client.get("/api/v1/health/ready").json()["components"]["aiml"]["status"] == "not_initialized"
+    assert client.get("/api/v1/health/ready").json()["components"]["aiml"]["status"] == "ready"
 
 
 def test_request_id_is_generated_and_valid_value_is_preserved(client):
