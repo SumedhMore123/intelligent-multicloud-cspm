@@ -1,0 +1,132 @@
+.ai-config-status[data-state="available"] {
+  border-color: #c8e3d3;
+  color: #31764d;
+  background: #f0faf4;
+}
+
+.ai-config-status[data-state="available"] i {
+  background: #4c9a70;
+}
+
+.ai-config-status[data-state="unavailable"] {
+  border-color: #ebc2c4;
+  color: #a52b36;
+  background: #fff0f0;
+}
+
+.ai-config-status[data-state="unavailable"] i {
+  background: #b94a53;
+}
+
+.ai-analyze-button:not(:disabled) {
+  border-color: #4774aa;
+  color: #fff;
+  background: #4774aa;
+  cursor: pointer;
+}
+
+.ai-analysis-result {
+  margin-top: 11px;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--ink-soft);
+  background: var(--bg-panel);
+}
+
+.ai-analysis-result[hidden] {
+  display: none;
+}
+
+.ai-analysis-result h3,
+.ai-result-evidence h4 {
+  margin: 0;
+  color: var(--ink-strong);
+  font-size: 13px;
+}
+
+.ai-result-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.ai-result-grid > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+}
+
+.ai-result-grid span,
+.ai-result-evidence small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ai-result-grid strong {
+  color: var(--ink-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ai-result-notice,
+.ai-result-safety {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-result-evidence {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.ai-result-evidence ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-result-evidence li {
+  padding: 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ai-result-evidence li > strong {
+  color: var(--ink-strong);
+}
+
+.ai-result-evidence li p {
+  margin: 6px 0;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+body.dark-mode .ai-config-status[data-state="available"] {
+  border-color: #315b43;
+  color: #a9d8b8;
+  background: #1e3327;
+}
+
+body.dark-mode .ai-config-status[data-state="unavailable"] {
+  border-color: #68383e;
+  color: #f2a0a4;
+  background: #382328;
+}
+
+@media (max-width: 600px) {
+  .ai-result-grid {
+    grid-template-columns: 1fr;
+  }
+}

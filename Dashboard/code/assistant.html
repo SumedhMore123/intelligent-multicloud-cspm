@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>SPIDY AI Assistant</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="ai-assistant.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" id="appSidebar"></aside>
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="ai-eyebrow">SPIDY SECURITY WORKSPACE</span>
+          <h1>SPIDY AI Assistant</h1>
+          <p class="subtitle">Advisory support for cloud security findings and incident investigation.</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="assistantStatus" class="assistant-status" role="status">Ready</span>
+          <button id="clearConversation" class="btn btn-quiet" type="button">Clear conversation</button>
+          <button id="themeToggle" class="theme-toggle" type="button" aria-label="Toggle color theme"><span data-cspm-icon="moon" aria-hidden="true"></span><span>Dark</span></button>
+        </div>
+      </header>
+      <main class="content assistant-content">
+        <section class="assistant-disclaimer" role="status">
+          ML predictions are advisory and use synthetic or scenario-defined training targets. RAG records are synthetic curated templates, not verified provider documentation. No scan or cloud change is performed here.
+        </section>
+        <div class="assistant-workspace">
+          <aside class="assistant-findings panel" aria-labelledby="assistantFindingsTitle">
+            <div class="assistant-section-heading">
+              <div>
+                <span class="assistant-eyebrow">SOURCE DATA</span>
+                <h2 id="assistantFindingsTitle">Security findings</h2>
+              </div>
+              <button id="assistantRefresh" class="btn btn-quiet" type="button">Refresh</button>
+            </div>
+            <div class="assistant-filters">
+              <label for="assistantFindingSearch">Search</label>
+              <input id="assistantFindingSearch" type="search" placeholder="Finding, resource, or evidence" autocomplete="off" />
+              <div class="assistant-filter-row">
+                <label for="assistantProviderFilter">Cloud
+                  <select id="assistantProviderFilter">
+                    <option value="">All providers</option>
+                    <option value="AWS">AWS</option>
+                    <option value="AZURE">Azure</option>
+                    <option value="GCP">GCP</option>
+                  </select>
+                </label>
+                <label for="assistantSeverityFilter">Severity
+                  <select id="assistantSeverityFilter">
+                    <option value="">All severities</option>
+                    <option value="CRITICAL">Critical</option>
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
+                  </select>
+                </label>
+                <label for="assistantStatusFilter">Status
+                  <select id="assistantStatusFilter">
+                    <option value="">All statuses</option>
+                    <option value="OPEN">Open</option>
+                    <option value="ACKNOWLEDGED">Acknowledged</option>
+                    <option value="RESOLVED">Resolved</option>
+                    <option value="PASS">Pass</option>
+                    <option value="INFO">Info</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div id="assistantFindingsEmpty" class="assistant-empty" hidden></div>
+            <div id="assistantFindingsList" class="assistant-findings-list" role="listbox" aria-label="Security findings"></div>
+          </aside>
+
+          <section class="assistant-analysis panel" aria-labelledby="assistantAnalysisTitle">
+            <div class="assistant-section-heading">
+              <div>
+                <span class="assistant-eyebrow">ANALYST WORKSPACE</span>
+                <h2 id="assistantAnalysisTitle">AI analysis</h2>
+              </div>
+              <span id="assistantStatus" class="assistant-status" role="status" data-state="ready">Ready</span>
+            </div>
+            <article id="assistantSelectedFinding" class="assistant-selected-finding">
+              <strong>No finding selected</strong>
+              <p>Select an actual security finding to request an advisory analysis.</p>
+            </article>
+            <div class="assistant-action-row">
+              <button id="assistantAnalyze" class="btn btn-primary" type="button" disabled>Analyze Finding</button>
+              <span id="assistantExecutionStatus" class="assistant-execution-status">Execution Status: Not Executed</span>
+            </div>
+            <p id="assistantError" class="assistant-error" role="alert" hidden></p>
+
+            <section id="assistantAnalysisResult" class="assistant-analysis-result" aria-live="polite" hidden>
+              <div id="assistantMlSummary" class="assistant-result-block"></div>
+              <div id="assistantExplanation" class="assistant-result-block"></div>
+              <div id="assistantRagSources" class="assistant-result-block"></div>
+              <div id="assistantRemediation" class="assistant-result-block"></div>
+            </section>
+
+            <div class="assistant-chat">
+              <h3>Follow-up question</h3>
+              <div id="assistantMessages" class="assistant-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+              <form id="assistantForm" class="assistant-composer">
+                <label class="visually-hidden" for="assistantInput">Message SPIDY Assistant</label>
+                <textarea id="assistantInput" rows="2" maxlength="4000" placeholder="Ask a question about the selected finding…" required></textarea>
+                <div class="assistant-composer-footer">
+                  <span>Enter to send · Shift+Enter for a new line</span>
+                  <button id="assistantSend" class="btn btn-primary" type="submit" disabled>Send</button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="nav.js"></script>
+  <script src="ai-assistant.js"></script>
+</body>
+</html>

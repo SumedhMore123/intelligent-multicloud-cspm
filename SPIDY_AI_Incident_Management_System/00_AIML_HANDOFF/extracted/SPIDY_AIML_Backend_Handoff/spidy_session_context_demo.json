@@ -1,0 +1,44 @@
+{
+  "session_id": "86af7458-8432-4033-bb92-ba9bf8f3419c",
+  "active_finding": {
+    "finding_id": "DEMO-AWS-SSH-001",
+    "provider": "AWS",
+    "service": "EC2",
+    "resource_type": "EC2 instance security group",
+    "finding_title": "SSH port accessible from the internet",
+    "finding_description": "An inbound SSH rule may allow connections from a broad public range.",
+    "severity": "HIGH",
+    "environment": "production"
+  },
+  "user_constraints": {
+    "no_downtime": true,
+    "environment_mentioned": "production",
+    "approved_source_cidrs": [
+      "203.0.113.0/24"
+    ]
+  },
+  "last_intent": "request_remediation",
+  "pending_clarification": null,
+  "conversation_history": [
+    {
+      "role": "user",
+      "content": "Please explain this finding and prepare a remediation, but do not interrupt production."
+    },
+    {
+      "role": "assistant",
+      "content": "I identified an exposed SSH finding. I can prepare a restricted-ingress plan, but I need the approved source IP/CIDR and explicit approval before any change. No cloud action has been performed."
+    },
+    {
+      "role": "user",
+      "content": "What if this is production and we need zero downtime?"
+    },
+    {
+      "role": "user",
+      "content": "Restrict SSH to the approved IP only."
+    },
+    {
+      "role": "user",
+      "content": "Allow SSH only from 203.0.113.0/24. Keep production available without downtime."
+    }
+  ]
+}

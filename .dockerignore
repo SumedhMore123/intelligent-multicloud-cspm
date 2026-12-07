@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env
+.env.*
+node_modules
+dist
+__pycache__
+*.pyc
+.pytest_cache
+SPIDY_AI_Incident_Management_System

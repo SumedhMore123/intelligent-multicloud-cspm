@@ -1,0 +1,44 @@
+[
+  {
+    "alternative_id": "ALT-01",
+    "title": "Restrict access to approved source ranges",
+    "security_effectiveness": 9,
+    "availability_impact": 2,
+    "implementation_cost": 2,
+    "reversibility": 8,
+    "implementation_effort": 3,
+    "requires_downtime": false,
+    "prerequisites": [
+      "approved_source_ranges"
+    ],
+    "risks": [
+      "Incorrect ranges may block valid clients"
+    ]
+  },
+  {
+    "alternative_id": "ALT-02",
+    "title": "Disable exposed endpoint",
+    "security_effectiveness": 10,
+    "availability_impact": 9,
+    "implementation_cost": 1,
+    "reversibility": 7,
+    "implementation_effort": 2,
+    "requires_downtime": true,
+    "risks": [
+      "Service interruption"
+    ]
+  },
+  {
+    "alternative_id": "ALT-03",
+    "title": "Add monitoring",
+    "security_effectiveness": 4,
+    "availability_impact": 0,
+    "implementation_cost": 3,
+    "reversibility": 9,
+    "implementation_effort": 2,
+    "requires_downtime": false,
+    "risks": [
+      "Does not remove the underlying exposure"
+    ]
+  }
+]

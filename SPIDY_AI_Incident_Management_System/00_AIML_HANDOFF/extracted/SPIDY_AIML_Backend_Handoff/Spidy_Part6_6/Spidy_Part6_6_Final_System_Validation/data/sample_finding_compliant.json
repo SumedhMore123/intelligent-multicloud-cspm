@@ -1,0 +1,20 @@
+{
+  "finding_id": "SYNF-000001",
+  "provider": "AWS",
+  "service": "Cloud Resource",
+  "resource_type": "API Gateway API",
+  "finding_title": "Configuration meets baseline",
+  "finding_description": "Synthetic compliant control observation; required configuration was present in this scenario.",
+  "observed_pattern": "observed configuration satisfies the stated security baseline",
+  "public_access": 0,
+  "internet_accessible": 0,
+  "encryption_enabled": 1,
+  "logging_enabled": 1,
+  "mfa_enforced": 1,
+  "least_privilege_enforced": 1,
+  "sensitive_data_present": 0,
+  "production_environment": 1,
+  "exploitability_1_to_5": 1,
+  "asset_criticality_1_to_5": 3,
+  "attack_path_reachable": 0
+}

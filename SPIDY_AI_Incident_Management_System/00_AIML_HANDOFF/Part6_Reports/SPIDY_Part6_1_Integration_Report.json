@@ -1,0 +1,135 @@
+{
+  "assistant": "Spidy",
+  "part": "6.1 End-to-End Integration and Readiness Validation",
+  "generated_at": "2026-12-07T04:52:11.473424+00:00",
+  "mode": "offline_integration_tests",
+  "overall_status": "PASS",
+  "checks_passed": 8,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "Part 3 ML model load and prediction",
+      "status": "PASS",
+      "detail": "Four model artifacts loaded; CSPM=misconfigured; synthetic risk score=21.34; IAM=misconfigured."
+    },
+    {
+      "check": "Part 3.3 ML-to-LLM integration",
+      "status": "PASS",
+      "detail": "Predictor + prompt builder + fake LLM + response validator passed."
+    },
+    {
+      "check": "Part 3.4 RAG-to-LLM integration",
+      "status": "PASS",
+      "detail": "360 KB records indexed using tfidf-cosine-fallback; 3 records retrieved."
+    },
+    {
+      "check": "RAG compliant-finding guard",
+      "status": "PASS",
+      "detail": "Compliant findings do not receive remediation templates."
+    },
+    {
+      "check": "Part 5.2–5.4 provider connector fake-client suites",
+      "status": "PASS",
+      "detail": "AWS, Azure and GCP offline connector tests passed; no provider account was contacted."
+    },
+    {
+      "check": "Part 5.1 normalized multi-cloud registry",
+      "status": "PASS",
+      "detail": "AWS, Azure and GCP registered through one common interface."
+    },
+    {
+      "check": "Parts 4.4–4.6 and 5.1/5.5/5.6 end-to-end flow",
+      "status": "PASS",
+      "detail": "Each of AWS/Azure/GCP completed comparison → safety validation → recorded human approval → target lookup → dry-run job → pre-change snapshot."
+    },
+    {
+      "check": "Cross-layer safety regression gates",
+      "status": "PASS",
+      "detail": "Changed plan rejected; live cloud execution and rollback remain disabled."
+    }
+  ],
+  "ml_llm": {
+    "models_loaded": [
+      "cspm_binary",
+      "cspm_category",
+      "iam_classifier",
+      "risk_regressor"
+    ],
+    "cspm_status": "misconfigured",
+    "synthetic_risk_score": 21.34,
+    "iam_status": "misconfigured",
+    "ml_llm_success": true
+  },
+  "rag_llm": {
+    "knowledge_base_records": 360,
+    "backend": "tfidf-cosine-fallback",
+    "retrieved_count": 3,
+    "retrieved_kb_ids": [
+      "IGKB-0137",
+      "IGKB-0136",
+      "IGKB-0131"
+    ],
+    "rag_llm_success": true
+  },
+  "multi_cloud_flows": [
+    {
+      "provider": "AWS",
+      "comparison_status": "comparison_complete",
+      "recommended_alternative_id": "IAM-A",
+      "safety_decision": "ELIGIBLE_FOR_APPROVAL",
+      "approval_status": "APPROVED_FOR_EXECUTION",
+      "dry_run_job_id": "DRYRUN-E64B08D1ECC4",
+      "dry_run_status": "DRY_RUN_READY",
+      "execution_allowed": false,
+      "execution_performed": false,
+      "recovery_id": "REC-F56C98B8BD2C",
+      "snapshot_id": "SNP-A782BFE67F1E",
+      "snapshot_secret_redacted": true
+    },
+    {
+      "provider": "AZURE",
+      "comparison_status": "comparison_complete",
+      "recommended_alternative_id": "IAM-A",
+      "safety_decision": "ELIGIBLE_FOR_APPROVAL",
+      "approval_status": "APPROVED_FOR_EXECUTION",
+      "dry_run_job_id": "DRYRUN-AA2BFF82BA04",
+      "dry_run_status": "DRY_RUN_READY",
+      "execution_allowed": false,
+      "execution_performed": false,
+      "recovery_id": "REC-96643FB6EF61",
+      "snapshot_id": "SNP-8FC6B04111FB",
+      "snapshot_secret_redacted": true
+    },
+    {
+      "provider": "GCP",
+      "comparison_status": "comparison_complete",
+      "recommended_alternative_id": "IAM-A",
+      "safety_decision": "ELIGIBLE_FOR_APPROVAL",
+      "approval_status": "APPROVED_FOR_EXECUTION",
+      "dry_run_job_id": "DRYRUN-14DCAC953313",
+      "dry_run_status": "DRY_RUN_READY",
+      "execution_allowed": false,
+      "execution_performed": false,
+      "recovery_id": "REC-53D0F4C4516D",
+      "snapshot_id": "SNP-DD7660D7EF00",
+      "snapshot_secret_redacted": true
+    }
+  ],
+  "approval_audit_chain_valid": true,
+  "orchestration_audit_chain_valid": true,
+  "recovery_audit_chain_valid": true,
+  "cloud_changes_performed": false,
+  "rollback_executed": false,
+  "live_provider_accounts_contacted": false,
+  "live_llm_api_called": false,
+  "reviewer_identity": "simulated offline test identities; not production authentication",
+  "data_notice": "ML models and remediation knowledge base are synthetic/scenario-defined. RAG and LLM tests use deterministic fake generation responses.",
+  "limitations": [
+    "Provider SDK connector tests used fake clients; no real AWS, Azure or GCP account was contacted.",
+    "Multi-cloud end-to-end orchestration used Part 5.1 mock connectors, not live provider SDK clients.",
+    "Offline fake LLM response proves interface wiring and response validation, not answer quality or live provider availability.",
+    "The risk model estimates a synthetic benchmark score, not real-world compromise probability.",
+    "Part 5.5 prepares dry-run jobs only; Part 5.6 captures normalized connector snapshots, not full backups.",
+    "Production reviewer identity, external immutable audit storage, live cloud permissions and operational recovery still require separate verification."
+  ]
+}

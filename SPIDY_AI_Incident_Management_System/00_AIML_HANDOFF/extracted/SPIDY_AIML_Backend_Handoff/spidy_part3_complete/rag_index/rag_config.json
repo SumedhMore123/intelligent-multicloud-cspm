@@ -1,0 +1,7 @@
+{
+  "embedding_model_name": "sentence-transformers/all-MiniLM-L6-v2",
+  "backend": "tfidf-cosine-fallback",
+  "backend_note": "TF-IDF/cosine retrieval selected by configuration.",
+  "record_count": 360,
+  "execution_policy": "retrieval only; human approval required before cloud mutation"
+}

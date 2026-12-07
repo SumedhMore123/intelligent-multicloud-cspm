@@ -1,0 +1,21 @@
+{
+  "notebook_json": "passed",
+  "notebook_code_cells_compilation": "passed",
+  "python_modules_syntax": "passed",
+  "model_load": "passed",
+  "cspm_binary_category_risk_prediction": "passed",
+  "iam_prediction": "passed",
+  "remediation_records_loaded": 360,
+  "provider_category_combinations_tested": 36,
+  "provider_category_retrieval": "36/36 passed",
+  "rag_index_persistence": "passed",
+  "compliant_finding_guard": "tested in notebook",
+  "offline_ml_rag_llm_integration": "passed",
+  "live_provider_api": "not tested in this environment",
+  "cloud_changes_performed": false,
+  "limitations": [
+    "The ML and remediation knowledge datasets are synthetic/scenario-defined.",
+    "Local test used a deterministic mock LLM. A real Gemini/OpenAI call requires the user's API key.",
+    "Cloud execution is outside Part 3 and remains disabled."
+  ]
+}

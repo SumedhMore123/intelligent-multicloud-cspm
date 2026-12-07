@@ -1,0 +1,15 @@
+{
+  "plan_id": "PLAN-DEMO-501",
+  "provider": "AWS",
+  "resource_id": "sg-spidy-demo",
+  "finding_id": "MOCK-AWS-001",
+  "steps": [
+    {
+      "action": "Restrict public SSH source range",
+      "description": "Replace 0.0.0.0/0 with an explicitly approved source CIDR."
+    }
+  ],
+  "preserve_availability": true,
+  "requires_downtime": false,
+  "rollback_plan": "Restore the previously recorded security group ingress rule if validation fails."
+}

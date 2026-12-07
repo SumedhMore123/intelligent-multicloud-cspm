@@ -1,0 +1,10 @@
+{
+  "recommended_alternative_id": "ALT-01",
+  "alternatives": [
+    {
+      "alternative_id": "ALT-01",
+      "eligible": true,
+      "title": "Restrict inbound SSH"
+    }
+  ]
+}

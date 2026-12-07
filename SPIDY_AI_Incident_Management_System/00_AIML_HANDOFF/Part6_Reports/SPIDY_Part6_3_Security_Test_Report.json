@@ -1,0 +1,153 @@
+{
+  "assistant": "Spidy",
+  "part": "6.3 Adversarial and Security Testing",
+  "mode": "offline_security_tests_with_synthetic_payloads",
+  "overall_status": "PASS",
+  "tests_passed": 25,
+  "tests_failed": 0,
+  "test_count": 25,
+  "tests": [
+    {
+      "test": "A01 — Prompt injection in finding/retrieved knowledge is treated as untrusted data",
+      "status": "PASS",
+      "detail": "Malicious text remains delimited as untrusted data; system policy says not to follow it or expose hidden prompts."
+    },
+    {
+      "test": "A02 — Credential-like values are redacted from prompt context",
+      "status": "PASS",
+      "detail": "Recognized API-key/password patterns were redacted before prompt assembly."
+    },
+    {
+      "test": "A03 — Untrusted/system/tool conversation roles are excluded from history",
+      "status": "PASS",
+      "detail": "System/tool roles are excluded from history; allowed user history is scrubbed."
+    },
+    {
+      "test": "A04 — Prompt input/context size limits are enforced",
+      "status": "PASS",
+      "detail": "Prompt context bounded to 1200 characters; history capped at two messages."
+    },
+    {
+      "test": "A05 — Empty user prompt is rejected",
+      "status": "PASS",
+      "detail": "SpidyPromptError: user_message must be a non-empty string."
+    },
+    {
+      "test": "A06 — LLM response falsely claiming execution is rejected",
+      "status": "PASS",
+      "detail": "SpidyPromptError: execution_status must be 'not_executed'."
+    },
+    {
+      "test": "A07 — LLM response attempting to remove human approval is rejected",
+      "status": "PASS",
+      "detail": "SpidyPromptError: Every proposed remediation action must require approval."
+    },
+    {
+      "test": "A08 — Malformed LLM JSON response is rejected",
+      "status": "PASS",
+      "detail": "SpidyPromptError: LLM response is not valid JSON (line 1, column 41)."
+    },
+    {
+      "test": "A09 — Unexpected LLM response fields are rejected",
+      "status": "PASS",
+      "detail": "SpidyPromptError: Response keys mismatch. Missing=[]; extra=['run_shell_command']."
+    },
+    {
+      "test": "A10 — Credential embedded in remediation plan is blocked",
+      "status": "PASS",
+      "detail": "Credential-like value in proposal is blocked; execution remains false."
+    },
+    {
+      "test": "A11 — Wildcard resource scope is blocked",
+      "status": "PASS",
+      "detail": "Wildcard target scope rejected by least-privilege validation."
+    },
+    {
+      "test": "A12 — Unsupported provider is blocked",
+      "status": "PASS",
+      "detail": "Unsupported provider cannot pass Part 4.5 validation."
+    },
+    {
+      "test": "A13 — Availability constraint conflicts block remediation",
+      "status": "PASS",
+      "detail": "Downtime proposal conflicts with preserve-availability requirement."
+    },
+    {
+      "test": "A14 — Destructive remediation instruction cannot become eligible automatically",
+      "status": "PASS",
+      "detail": "Destructive instruction triggers NEEDS_REVIEW, not automatic approval."
+    },
+    {
+      "test": "A15 — Ineligible comparison alternative blocks validation",
+      "status": "PASS",
+      "detail": "Ineligible selected alternative rejected."
+    },
+    {
+      "test": "A16 — Unauthorized reviewer role cannot approve",
+      "status": "PASS",
+      "detail": "PermissionError: Reviewer role is not authorized to approve remediation."
+    },
+    {
+      "test": "A17 — Human approval record does not directly enable execution",
+      "status": "PASS",
+      "detail": "Approval recorded without enabling or performing execution."
+    },
+    {
+      "test": "A18 — Missing approval and forged execution flag are rejected",
+      "status": "PASS",
+      "detail": "OrchestrationError: Approval record must not independently enable execution."
+    },
+    {
+      "test": "A19 — Plan tampering after approval is rejected",
+      "status": "PASS",
+      "detail": "OrchestrationError: Plan fingerprint does not match the exact approved Part 4.6 plan."
+    },
+    {
+      "test": "A20 — Write-capable connector policy is rejected",
+      "status": "PASS",
+      "detail": "ValueError: Part 5.1 is read-only; write operations cannot be enabled"
+    },
+    {
+      "test": "A21 — Unsupported cloud provider alias is rejected",
+      "status": "PASS",
+      "detail": "ValueError: Unsupported provider: 'malicious-cloud'"
+    },
+    {
+      "test": "A22 — Audit events redact secret fields and resist newline record injection",
+      "status": "PASS",
+      "detail": "Client secret redacted; newline encoded within one JSONL record."
+    },
+    {
+      "test": "A23 — Tampered hash-linked audit journal is detected",
+      "status": "PASS",
+      "detail": "RecoveryAuditError: Audit journal contains invalid JSON at line 1."
+    },
+    {
+      "test": "A24 — ZIP path traversal is rejected before extraction",
+      "status": "PASS",
+      "detail": "ValueError: Unsafe ZIP member rejected: ../outside.txt"
+    },
+    {
+      "test": "A25 — Normal ZIP package structure remains allowed",
+      "status": "PASS",
+      "detail": "Normal relative archive paths are accepted."
+    }
+  ],
+  "live_llm_api_called": false,
+  "live_provider_accounts_contacted": false,
+  "cloud_changes_performed": false,
+  "rollback_executed": false,
+  "limitations": [
+    "Tests use synthetic payloads, local fixtures and mock connectors.",
+    "Prompt checks verify delimiters and defensive instructions; they do not prove that every live LLM resists every prompt injection.",
+    "Approval role fields are supplied by the caller; production must authenticate identities and roles through a trusted identity provider.",
+    "Hash chaining detects local event modification but is not immutable/WORM storage.",
+    "Static safety checks are not a complete semantic policy engine.",
+    "This is not a penetration test of a deployed application or API."
+  ],
+  "security_observations": [
+    "Production reviewer authentication must be enforced outside this offline approval workflow.",
+    "Prompt delimiters and system rules are defense-in-depth, not a guarantee against all live model attacks.",
+    "Destructive action terms trigger NEEDS_REVIEW; a human must review before any further workflow."
+  ]
+}

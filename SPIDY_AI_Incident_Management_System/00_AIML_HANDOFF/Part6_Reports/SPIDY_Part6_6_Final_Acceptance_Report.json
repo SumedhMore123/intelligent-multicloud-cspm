@@ -1,0 +1,338 @@
+{
+  "assistant": "Spidy",
+  "part": "6.6 Final System Validation and Project Acceptance Testing",
+  "acceptance_status": "OFFLINE_ACCEPTANCE_PASS_WITH_OPEN_PRODUCTION_GAPS",
+  "overall_status": "PASS",
+  "acceptance_checks_passed": 10,
+  "acceptance_checks_failed": 0,
+  "acceptance_check_count": 10,
+  "acceptance_checks": [
+    {
+      "check": "A01 — Required source, model, dataset and provider test files exist",
+      "status": "PASS",
+      "detail": "Verified 35 required package assets with SHA-256 hashes."
+    },
+    {
+      "check": "A02 — AWS/Azure/GCP end-to-end workflow reaches safe dry-run state",
+      "status": "PASS",
+      "detail": "Providers=['AWS', 'AZURE', 'GCP']; 3 flows; execution remains disabled."
+    },
+    {
+      "check": "A03 — Part 3–5 approval/orchestration/recovery audit chains verify",
+      "status": "PASS",
+      "detail": "Checks approval, orchestration and recovery audit-chain validity from Part 6.1."
+    },
+    {
+      "check": "A04 — Scenario-based acceptance suite passes",
+      "status": "PASS",
+      "detail": "Passed=21; failed=0; total=21."
+    },
+    {
+      "check": "A05 — Adversarial/security suite passes",
+      "status": "PASS",
+      "detail": "Passed=25; failed=0; total=25."
+    },
+    {
+      "check": "A06 — Failure-handling/reliability suite passes",
+      "status": "PASS",
+      "detail": "Passed=23; failed=0; total=23."
+    },
+    {
+      "check": "A07 — All four ML evaluation outputs contain held-out test results",
+      "status": "PASS",
+      "detail": "Model groups=['contextual_risk_regression', 'cspm_binary', 'cspm_category', 'iam_binary']; all four report non-empty test sets."
+    },
+    {
+      "check": "A08 — RAG retrieval evaluation has a non-empty held-out query set",
+      "status": "PASS",
+      "detail": "Index=288; evaluated queries=72; proxy Precision@5=0.7166666666666667."
+    },
+    {
+      "check": "A09 — Cross-part offline safety invariants hold",
+      "status": "PASS",
+      "detail": "No live LLM calls, live provider account access, cloud changes or rollback actions in Parts 6.1–6.5."
+    },
+    {
+      "check": "A10 — Final validation generated approval and recovery audit artifacts",
+      "status": "PASS",
+      "detail": "Part 6.1 approval and recovery audit artifacts are present in the validation output."
+    }
+  ],
+  "prior_part_summary": {
+    "6.1": {
+      "status": "PASS",
+      "checks_passed": 8,
+      "checks_failed": 0,
+      "multi_cloud_flows": [
+        {
+          "provider": "AWS",
+          "comparison_status": "comparison_complete",
+          "recommended_alternative_id": "IAM-A",
+          "safety_decision": "ELIGIBLE_FOR_APPROVAL",
+          "approval_status": "APPROVED_FOR_EXECUTION",
+          "dry_run_job_id": "DRYRUN-B785A4958711",
+          "dry_run_status": "DRY_RUN_READY",
+          "execution_allowed": false,
+          "execution_performed": false,
+          "recovery_id": "REC-9B9A5B6440B5",
+          "snapshot_id": "SNP-87F3216B9A7B",
+          "snapshot_secret_redacted": true
+        },
+        {
+          "provider": "AZURE",
+          "comparison_status": "comparison_complete",
+          "recommended_alternative_id": "IAM-A",
+          "safety_decision": "ELIGIBLE_FOR_APPROVAL",
+          "approval_status": "APPROVED_FOR_EXECUTION",
+          "dry_run_job_id": "DRYRUN-2704B2BB96B5",
+          "dry_run_status": "DRY_RUN_READY",
+          "execution_allowed": false,
+          "execution_performed": false,
+          "recovery_id": "REC-84B44458DDC3",
+          "snapshot_id": "SNP-4D3F64E78F26",
+          "snapshot_secret_redacted": true
+        },
+        {
+          "provider": "GCP",
+          "comparison_status": "comparison_complete",
+          "recommended_alternative_id": "IAM-A",
+          "safety_decision": "ELIGIBLE_FOR_APPROVAL",
+          "approval_status": "APPROVED_FOR_EXECUTION",
+          "dry_run_job_id": "DRYRUN-DCA62C63AF90",
+          "dry_run_status": "DRY_RUN_READY",
+          "execution_allowed": false,
+          "execution_performed": false,
+          "recovery_id": "REC-A16A4996C5CB",
+          "snapshot_id": "SNP-5BF66A0BD1C3",
+          "snapshot_secret_redacted": true
+        }
+      ]
+    },
+    "6.2": {
+      "status": "PASS",
+      "scenarios_passed": 21,
+      "scenarios_failed": 0
+    },
+    "6.3": {
+      "status": "PASS",
+      "tests_passed": 25,
+      "tests_failed": 0
+    },
+    "6.4": {
+      "status": "PASS",
+      "tests_passed": 23,
+      "tests_failed": 0,
+      "known_reliability_gaps": [
+        {
+          "component": "Part 3.4 RAG-to-LLM bridge",
+          "gap": "Retrieval exceptions currently propagate instead of returning a structured degraded-mode response.",
+          "recommendation": "Add a bounded RAG retry/circuit-breaker and return a structured no-evidence state; never generate provider-specific remediation without evidence."
+        },
+        {
+          "component": "Part 5.5 execution orchestrator",
+          "gap": "Repeated identical prepare_dry_run calls create separate job IDs; there is no idempotency key/deduplication guard.",
+          "recommendation": "Require a caller-supplied idempotency key or deduplicate by approval request ID + plan fingerprint before creating a job."
+        }
+      ]
+    },
+    "6.5": {
+      "status": "COMPLETED",
+      "supervised_model_groups": [
+        "contextual_risk_regression",
+        "cspm_binary",
+        "cspm_category",
+        "iam_binary"
+      ],
+      "rag_evaluated_queries": 72
+    }
+  },
+  "suite_execution_errors": {},
+  "open_production_gaps": [
+    {
+      "component": "Part 3.4 RAG-to-LLM bridge",
+      "gap": "Retrieval exceptions currently propagate instead of returning a structured degraded-mode response.",
+      "recommendation": "Add a bounded RAG retry/circuit-breaker and return a structured no-evidence state; never generate provider-specific remediation without evidence."
+    },
+    {
+      "component": "Part 5.5 execution orchestrator",
+      "gap": "Repeated identical prepare_dry_run calls create separate job IDs; there is no idempotency key/deduplication guard.",
+      "recommendation": "Require a caller-supplied idempotency key or deduplicate by approval request ID + plan fingerprint before creating a job."
+    },
+    {
+      "component": "Production reviewer identity and authorization",
+      "gap": "Offline tests use local reviewer IDs and role strings; production authentication is not connected.",
+      "recommendation": "Integrate an authenticated identity provider and enforce reviewer roles server-side."
+    },
+    {
+      "component": "Audit durability",
+      "gap": "Local hash-linked audit chains are tamper-evident but are not immutable/WORM storage.",
+      "recommendation": "Forward signed audit events to centrally managed append-only or WORM storage."
+    },
+    {
+      "component": "Model and knowledge evaluation",
+      "gap": "Supervised labels/risk targets are synthetic; RAG relevance uses a metadata proxy.",
+      "recommendation": "Build an independently labeled real-world validation set and expert-judged RAG relevance set."
+    },
+    {
+      "component": "Live provider and LLM validation",
+      "gap": "No live provider account or LLM API was contacted during offline acceptance.",
+      "recommendation": "Run separately authorized, read-only integration checks in a dedicated non-production tenant."
+    }
+  ],
+  "package_manifest": {
+    "spidy_part6_1_integration.py": {
+      "size_bytes": 22819,
+      "sha256": "76de12522a99dac27f22039b34581865321e96939b92f6b701feac8d0578dbab"
+    },
+    "spidy_part6_2_scenarios.py": {
+      "size_bytes": 31705,
+      "sha256": "eff9d5b7689dfeccd6d972c72165829ae7d61eefe3fad5c24cdb06364e5f4d33"
+    },
+    "spidy_part6_3_security.py": {
+      "size_bytes": 21168,
+      "sha256": "b219eff8bd8338aa52cf570fc7d617d137ede3cbd1bf2fc43b300c36e9eacc02"
+    },
+    "spidy_part6_4_reliability.py": {
+      "size_bytes": 30454,
+      "sha256": "c08f68ee8a57e58f4f0ea99df4bbfe196fdb2231fa014cc196c04a8ab3f96841"
+    },
+    "spidy_part6_5_evaluation.py": {
+      "size_bytes": 26016,
+      "sha256": "b62535a8dc857b9963ccb1dc60b75f6cc74a5fc6675e8d8f7805c3bf03a45ffd"
+    },
+    "spidy_llm_config.py": {
+      "size_bytes": 14702,
+      "sha256": "1226326b19383d21b2c47f7df8e1d2614d99255dfa706199cb214eb135c6ab0b"
+    },
+    "spidy_prompt_engine.py": {
+      "size_bytes": 22553,
+      "sha256": "9e7d2661f037dcbbba6d3db60e07d5d5b9c7211768abb35a5cbcd2003733ef89"
+    },
+    "spidy_ml_llm_bridge.py": {
+      "size_bytes": 20630,
+      "sha256": "d578d9e9b93dea6d69ba507a3882e7f570927b456e9dc538e1cdfd324eb822f3"
+    },
+    "spidy_rag_llm_bridge.py": {
+      "size_bytes": 14813,
+      "sha256": "d606291c10f1f8f14e44d034b848a1a5ce319f3eafe9ad0b6328575e256e924c"
+    },
+    "intentguard_ml_engine.py": {
+      "size_bytes": 13092,
+      "sha256": "f5541e2bdb74a9a47582f23f9f18f34efd34e7e68b61f03e3d4fb260fe86a539"
+    },
+    "intentguard_rag_engine.py": {
+      "size_bytes": 20707,
+      "sha256": "526c27044e69f8ac71edef3ddf6b65ca4497d7bc25df62a2193a82f0eff24bb1"
+    },
+    "spidy_remediation_comparison.py": {
+      "size_bytes": 35645,
+      "sha256": "c4660a6cea70e76301a6208669703e7e73b37bdc43fcf398be3e58f5b7a93e28"
+    },
+    "spidy_safety_policy.py": {
+      "size_bytes": 7703,
+      "sha256": "9f550846e871da6e3f5ce1f741ecca65c6c3b28b33273d484a87e09ff17d75e9"
+    },
+    "spidy_approval_workflow.py": {
+      "size_bytes": 7947,
+      "sha256": "5125a9eb8b49d1a06c1abab3f2d5dbd4e6a123241bd065d482d33b08d5608ac0"
+    },
+    "spidy_cloud_connector_architecture.py": {
+      "size_bytes": 11786,
+      "sha256": "3d9705f5cd649b8612def5bea8fcffc1f77402c6a392690d1a0fc9fa62a0aca5"
+    },
+    "spidy_aws_connector.py": {
+      "size_bytes": 27889,
+      "sha256": "e54eaa6c52250e52f50fe62194dad5fcec157a0de6be0c9ef4ca01160ed7801f"
+    },
+    "spidy_azure_connector.py": {
+      "size_bytes": 26778,
+      "sha256": "297debab84ddfa814ef9401240d308c878b1a3d21a8fe03b0a449fe4f2115a0e"
+    },
+    "spidy_gcp_connector.py": {
+      "size_bytes": 26158,
+      "sha256": "fcf1fdaae00f83e267d071c0e99e81b89ea018b77df3b55f446e5dbd7481ae21"
+    },
+    "spidy_execution_orchestrator.py": {
+      "size_bytes": 14134,
+      "sha256": "02c7d6492f8c5456c4b2ee4a90e3430ac7a9be2131e9bf5924f95e6e02044469"
+    },
+    "spidy_recovery_audit.py": {
+      "size_bytes": 20284,
+      "sha256": "68dd323fe18f10d422b008faf46671a10768e1175e9d78fda087cc1eb9e8008c"
+    },
+    "trained_models/model_metadata.json": {
+      "size_bytes": 4104,
+      "sha256": "00981ca1ead8336d7ce05f189565a0472ae708e62d9dbbb5c506dd99f1d344a3"
+    },
+    "trained_models/cspm_binary_classifier.joblib": {
+      "size_bytes": 81994,
+      "sha256": "64ae1b1edf478c9a5f552405673578d14cab6707740aace510aa4aadd76f32b3"
+    },
+    "trained_models/cspm_category_classifier.joblib": {
+      "size_bytes": 226266,
+      "sha256": "5d28e8fb78387ae07c205d6647ec9289395a51cb82b44f1414ee90aff996ae77"
+    },
+    "trained_models/contextual_risk_regressor.joblib": {
+      "size_bytes": 13052099,
+      "sha256": "45724e5d7a9c4d7fa412073ab790bb073d8a0a297ff8d66fa3b7917cb6b6c5fe"
+    },
+    "trained_models/iam_misconfiguration_classifier.joblib": {
+      "size_bytes": 6106,
+      "sha256": "500e56bc7900cce4b87b7efc54fed86a04c33bd812db8f6cbf038414af2e8112"
+    },
+    "data/01_misconfiguration_classification.csv": {
+      "size_bytes": 2631301,
+      "sha256": "21197bcc1fd55a43dcfe38f90e81c74cd87a5c0f8488f2bd7cfbe6725319c342"
+    },
+    "data/02_contextual_risk_scoring.csv": {
+      "size_bytes": 919126,
+      "sha256": "9bf764e5e8dd4fdd71d92f55aa7d279edb7c3a218eca00a6d0b0ba9ea1e1ccb8"
+    },
+    "data/02_iam_dataset.csv": {
+      "size_bytes": 127711,
+      "sha256": "d887620d29a76c6947bca3f737825f6dc4cd7b32131d4f2db832e11bd00a912c"
+    },
+    "data/03_remediation_knowledge_base.jsonl": {
+      "size_bytes": 902824,
+      "sha256": "2f9185e39d7bd1fbbdafbecade333ac18bd62f6fcbdcac7e3a3030301b22f2fa"
+    },
+    "data/sample_finding_noncompliant.json": {
+      "size_bytes": 797,
+      "sha256": "ca903dac9e31b586eaa71751e3e16c421367e7e3a2cb4d0ffbbe5dedbd22c968"
+    },
+    "data/sample_finding_compliant.json": {
+      "size_bytes": 693,
+      "sha256": "f932d9dcb7d0d4f3c7cdf73400f1cf6628e6aa66fe94087ef75726465e2a19e5"
+    },
+    "data/sample_iam_profile.json": {
+      "size_bytes": 534,
+      "sha256": "a7246a203455bd2e812c60fb06220e6a37ec1f9e0af43177d4cbeb1fdd611b8f"
+    },
+    "tests/test_part5_2_aws.py": {
+      "size_bytes": 4268,
+      "sha256": "461ba2bd1606312c7c66124f9438c7ba8245288a56b34d743ec4bb9627f1be54"
+    },
+    "tests/test_part5_3_azure.py": {
+      "size_bytes": 4650,
+      "sha256": "9adae3a4727bef209cb7d3b76d5b5be3f496bc56362d40c73f2fa09b813be953"
+    },
+    "tests/test_part5_4_gcp.py": {
+      "size_bytes": 4890,
+      "sha256": "a3edc9a278b6a8975bbd602d66eddd76a712941b5a35e189fdb69b55c367b096"
+    }
+  },
+  "live_llm_api_called": false,
+  "live_provider_accounts_contacted": false,
+  "cloud_changes_performed": false,
+  "rollback_executed": false,
+  "production_ready": false,
+  "acceptance_scope": "Offline project acceptance using bundled synthetic/scenario-defined datasets, deterministic fake LLM, mock AWS/Azure/GCP connectors, and the saved trained model artifacts.",
+  "limitations": [
+    "PASS means offline acceptance criteria passed; it is not production certification.",
+    "The trained datasets and risk targets are synthetic/scenario-defined.",
+    "The RAG metrics use metadata-based proxy relevance, not human judgments.",
+    "Live LLM response quality and provider connectivity were not exercised.",
+    "Production identity/authentication, WORM audit storage, monitoring and incident response integrations remain open work.",
+    "Part 6.4 identified RAG degraded-mode and orchestration idempotency gaps; they remain explicitly open."
+  ]
+}

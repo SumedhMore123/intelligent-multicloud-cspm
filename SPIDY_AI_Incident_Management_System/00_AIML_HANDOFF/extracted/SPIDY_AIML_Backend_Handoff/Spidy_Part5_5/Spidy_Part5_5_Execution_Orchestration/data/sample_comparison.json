@@ -1,0 +1,11 @@
+{
+  "recommended_alternative_id": "ALT-01",
+  "alternatives": [
+    {
+      "alternative_id": "ALT-01",
+      "title": "Restrict SSH to approved source",
+      "score": 87.5,
+      "eligible": true
+    }
+  ]
+}

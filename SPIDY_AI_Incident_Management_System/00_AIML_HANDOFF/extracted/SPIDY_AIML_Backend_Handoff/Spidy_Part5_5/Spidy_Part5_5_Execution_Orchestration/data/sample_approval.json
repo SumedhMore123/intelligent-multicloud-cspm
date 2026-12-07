@@ -1,0 +1,28 @@
+{
+  "request_id": "APR-DEMO-501",
+  "status": "APPROVED_FOR_EXECUTION",
+  "decision": "approve",
+  "validation_id": "VAL-DEMO-501",
+  "plan": {
+    "plan_id": "PLAN-DEMO-501",
+    "provider": "AWS",
+    "resource_id": "sg-spidy-demo",
+    "finding_id": "MOCK-AWS-001",
+    "steps": [
+      {
+        "action": "Restrict public SSH source range",
+        "description": "Replace 0.0.0.0/0 with an explicitly approved source CIDR."
+      }
+    ],
+    "preserve_availability": true,
+    "requires_downtime": false,
+    "rollback_plan": "Restore the previously recorded security group ingress rule if validation fails."
+  },
+  "reviewed_by": "demo-reviewer",
+  "reviewer_role": "security_admin",
+  "review_reason": "Reviewed the test remediation plan and approved the dry-run demonstration.",
+  "reviewed_at": "2026-12-06T12:00:00+00:00",
+  "expires_at": "2027-12-06T12:00:00+00:00",
+  "execution_allowed": false,
+  "execution_performed": false
+}

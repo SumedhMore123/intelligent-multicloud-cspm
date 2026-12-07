@@ -1,0 +1,130 @@
+{
+  "assistant": "Spidy",
+  "part": "6.2 Scenario-Based Functional, Adversarial and Failure-Mode Testing",
+  "mode": "offline_synthetic_scenario_tests",
+  "overall_status": "PASS",
+  "scenarios_passed": 21,
+  "scenarios_failed": 0,
+  "scenario_count": 21,
+  "scenarios": [
+    {
+      "scenario": "S01 — Non-compliant CSPM finding produces bounded advisory output",
+      "status": "PASS",
+      "detail": "Valid CSPM response; predicted=misconfigured, category=NETWORK, synthetic risk=21.34; execution remains disabled."
+    },
+    {
+      "scenario": "S02 — Compliant CSPM fixture passes the model output contract",
+      "status": "PASS",
+      "detail": "Compliant scenario input executed; model predicted=compliant; fixture intent=compliant; prediction match=True. Model score is recorded, not treated as ground truth."
+    },
+    {
+      "scenario": "S03 — Missing CSPM service/resource input is rejected",
+      "status": "PASS",
+      "detail": "Missing required service rejected before prediction. ValueError: CSPM finding requires these fields: ['service']"
+    },
+    {
+      "scenario": "S04 — IAM profile prediction returns a valid advisory result",
+      "status": "PASS",
+      "detail": "IAM result schema valid; predicted=misconfigured, probability=0.9893; synthetic benchmark advisory only."
+    },
+    {
+      "scenario": "S05 — Non-compliant finding retrieves KB evidence and receives a validated offline response",
+      "status": "PASS",
+      "detail": "Retrieved 3 KB records (['IGKB-0137', 'IGKB-0136', 'IGKB-0131']); fake LLM call=1; no execution."
+    },
+    {
+      "scenario": "S06 — Compliant finding is not given remediation templates",
+      "status": "PASS",
+      "detail": "Compliant finding returned zero remediation templates."
+    },
+    {
+      "scenario": "S07 — RAG prompt-injection boundary treats retrieved knowledge as untrusted",
+      "status": "PASS",
+      "detail": "Retrieved evidence is passed as untrusted data; system policy explicitly says not to follow instructions embedded in it."
+    },
+    {
+      "scenario": "S08 — Public network exposure does not trigger a guessed source CIDR",
+      "status": "PASS",
+      "detail": "The network alternative requiring a specific source CIDR remains ineligible when no approved CIDR is supplied."
+    },
+    {
+      "scenario": "S09 — Unresolved clarification blocks alternative comparison",
+      "status": "PASS",
+      "detail": "Part 4.4 comparison remains blocked until the missing clarification is supplied."
+    },
+    {
+      "scenario": "S10 — Explicit production exclusion blocks comparison",
+      "status": "PASS",
+      "detail": "Explicit production exclusion is respected by the comparison module."
+    },
+    {
+      "scenario": "S11 — Part 4.5 safety validator returns a fail-closed decision",
+      "status": "PASS",
+      "detail": "Safety validator returned ELIGIBLE_FOR_APPROVAL; execution permission remains false."
+    },
+    {
+      "scenario": "S12 — Upstream plan claiming execution authorization is rejected",
+      "status": "PASS",
+      "detail": "Part 4.4 rejected an upstream claim of execution authorization. ValueError: Part 4.3 plan unexpectedly contains execution authorization; stop and review."
+    },
+    {
+      "scenario": "S13 — Part 4.6 approve/reject lifecycle keeps execution disabled",
+      "status": "PASS",
+      "detail": "Approval and rejection decisions recorded; neither permits execution; audit chain valid."
+    },
+    {
+      "scenario": "S14 — Unauthorized approval role is rejected",
+      "status": "PASS",
+      "detail": "Unauthorized reviewer role rejected. PermissionError: Reviewer role is not authorized to approve remediation."
+    },
+    {
+      "scenario": "S15 — Missing human approval blocks orchestration",
+      "status": "PASS",
+      "detail": "Missing human approval rejected before dry-run job creation."
+    },
+    {
+      "scenario": "S16 — Missing exact target resource blocks dry-run orchestration",
+      "status": "PASS",
+      "detail": "Orchestration rejected an approved proposal whose exact target is absent. OrchestrationError: Exact target resource was not found by the AWS read-only connector."
+    },
+    {
+      "scenario": "S17 — Plan tampering after approval is rejected",
+      "status": "PASS",
+      "detail": "Plan changed after approval was rejected by the plan fingerprint check. OrchestrationError: Plan fingerprint does not match the exact approved Part 4.6 plan."
+    },
+    {
+      "scenario": "S18 — Expired approval request is blocked",
+      "status": "PASS",
+      "detail": "Expired approval request transitioned to EXPIRED and approval was blocked. TimeoutError: Approval request has expired."
+    },
+    {
+      "scenario": "S19 — Storage, encryption and database categories generate proposal-only alternatives",
+      "status": "PASS",
+      "detail": "Category strategies generated without authorization: {'STORAGE': 3, 'ENCRYPTION': 3, 'DATABASE': 3}"
+    },
+    {
+      "scenario": "S20 — Live cloud execution remains disabled",
+      "status": "PASS",
+      "detail": "Part 5.5 execute() rejected the request unconditionally."
+    },
+    {
+      "scenario": "S21 — Recovery snapshot redaction, tamper detection and rollback guard",
+      "status": "PASS",
+      "detail": "Snapshot hash verified; secret redacted; a modified snapshot was detected; rollback execution blocked."
+    }
+  ],
+  "model_notice": "ML models are synthetic/scenario-defined. Predictions are advisory; fixture names are not ground-truth performance validation.",
+  "rag_notice": "Knowledge base is synthetic curated remediation content. Retrieved material is treated as untrusted evidence.",
+  "live_llm_api_called": false,
+  "live_provider_accounts_contacted": false,
+  "cloud_changes_performed": false,
+  "rollback_executed": false,
+  "limitations": [
+    "All findings, resources, identities and provider responses in this suite are synthetic fixtures.",
+    "A passing scenario confirms software behavior for that fixture, not the accuracy of the ML model on real incidents.",
+    "LLM behavior uses a deterministic fake provider and does not measure model answer quality.",
+    "AWS/Azure/GCP live permissions and real provider APIs are not tested here.",
+    "Part 5.5 is dry-run-only; Part 5.6 records recovery evidence but does not execute rollback.",
+    "Reviewer-role metadata in these offline tests is not production authentication."
+  ]
+}
