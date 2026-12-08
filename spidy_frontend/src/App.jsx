@@ -50,13 +50,8 @@ function Login() {
   );
 }
 
-function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth();
-  const location = useLocation();
-  if (loading) return <main className="page"><Card><div className="skeleton" /></Card></main>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return children;
-}
+// ProtectedRoute removed: dashboard opens directly for local demo.
+// Auth state is still tracked useAuth() below, but route access is not gated.
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -64,27 +59,24 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <Login />} />
-      <Route path="*" element={
-        <ProtectedRoute>
-          <AppLayout>
-            <Routes>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/cloud-accounts" element={<AccountsPage />} />
-              <Route path="/findings" element={<FindingsPage />} />
-              <Route path="/resources" element={<ResourcesPage />} />
-              <Route path="/scans" element={<ScansPage />} />
-              <Route path="/incidents" element={<IncidentsPage />} />
-              <Route path="/ai-intelligence" element={<IntelligencePage />} />
-              <Route path="/remediation" element={<RemediationPage />} />
-              <Route path="/approvals" element={<ApprovalsPage />} />
-              <Route path="/audit-logs" element={<AuditPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-          </AppLayout>
-        </ProtectedRoute>
-      } />
+      <Route path="/register" element={ <Navigate to="/login" replace /> } />
+      <AppLayout>
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/cloud-accounts" element={<AccountsPage />} />
+          <Route path="/findings" element={<FindingsPage />} />
+          <Route path="/resources" element={<ResourcesPage />} />
+          <Route path="/scans" element={<ScansPage />} />
+          <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/ai-intelligence" element={<IntelligencePage />} />
+          <Route path="/remediation" element={<RemediationPage />} />
+          <Route path="/approvals" element={<ApprovalsPage />} />
+          <Route path="/audit-logs" element={<AuditPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </AppLayout>
     </Routes>
   );
 }
