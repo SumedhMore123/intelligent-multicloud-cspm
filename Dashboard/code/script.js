@@ -1537,7 +1537,7 @@ function renderDashTable() {
       ? "No findings available" 
       : "No findings match the current filters";
       
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:40px; color:var(--muted);">' + msg + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:40px; color:var(--muted);">' + msg + '</td></tr>';
   } else {
     let html = "";
     pageRows.forEach(function(f) {
@@ -1560,6 +1560,10 @@ function renderDashTable() {
       const risk = (f.risk_score !== undefined && f.risk_score !== null) ? f.risk_score : "-";
       const status = (f.status || "").toUpperCase();
       const dateStr = formatDashDate(f.detected_at);
+      const findingIndex = (window.CSPM_FINDINGS || []).indexOf(f);
+      const remediationParams = new URLSearchParams({ analyze: "1" });
+      if (findingIndex >= 0) remediationParams.set("finding_index", String(findingIndex));
+      if (f.finding_id) remediationParams.set("finding_id", String(f.finding_id));
       
       html += '<tr class="dashboard-table-row" title="' + (f.evidence ? f.evidence.replace(/"/g, '&quot;') : title.replace(/"/g, '&quot;')) + '">';
       html +=   '<td><span class="finding-badge ' + badgeClass + '">' + sev + '</span></td>';
@@ -1585,6 +1589,7 @@ function renderDashTable() {
       }
       
       html +=   '<td style="white-space:nowrap; color:var(--muted); font-size:12px;">' + dateStr + '</td>';
+      html +=   '<td><a class="dashboard-ai-remediation" href="ai.html?' + remediationParams.toString() + '">View AI remediation</a></td>';
       html += '</tr>';
     });
     tbody.innerHTML = html;

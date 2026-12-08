@@ -32,7 +32,11 @@ from .cloud_connections import (
 )
 from .data_service import DataScanService, load_latest as load_latest_data
 from .iam_service import IAMScanService, load_latest as load_latest_iam
-from .network_service import NetworkScanService, load_latest as load_latest_network
+from .network_service import (
+    NetworkScanService,
+    load_history as load_network_history,
+    load_latest as load_latest_network,
+)
 from .notifications import NotificationService, NotificationStoreError
 
 
@@ -393,9 +397,15 @@ class Handler(BaseHTTPRequestHandler):
                     user_services["network"].results_path
                 ),
             },
-            "/api/network/results": lambda: load_latest_network(
-                user_services["network"].results_path
-            ) or {"outcome": "NOT_SCANNED", "findings": []},
+            "/api/network/results": lambda: {
+                **(
+                    load_latest_network(user_services["network"].results_path)
+                    or {"outcome": "NOT_SCANNED", "findings": []}
+                ),
+                "history": load_network_history(
+                    user_services["network"].results_path
+                ),
+            },
             "/api/data/status": lambda: {
                 "status": user_services["data"].status,
                 "latest": load_latest_data(

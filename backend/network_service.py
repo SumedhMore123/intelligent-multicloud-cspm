@@ -38,13 +38,17 @@ def to_record(finding, detected_at):
         "resource_type": record.get("resource_type", "SecurityGroup"),
         "resource_id": resource_id,
         "resource_name": record.get("resource_name", ""),
+        "region": record.get("region", ""),
         "finding": description,
+        "title": record.get("title") or description,
         "severity": severity,
         "evidence": record["evidence"],
+        "security_impact": record.get("security_impact", ""),
+        "configuration": record.get("configuration", {}),
         "recommendation": record.get("recommendation") or record.get("remediation", ""),
         "status": str(record.get("status", "OPEN")).upper(),
         "risk_score": {"CRITICAL": 10, "HIGH": 8, "MEDIUM": 5, "LOW": 2}.get(severity),
-        "detected_at": detected_at,
+        "detected_at": record.get("detected_at") or detected_at,
         "source": "live-network-scan",
     }
 
@@ -72,6 +76,20 @@ def load_latest(results_path=None):
         return data
     except (OSError, ValueError, KeyError, json.JSONDecodeError):
         return None
+
+
+def load_history(results_path=None, limit=20):
+    path = Path(results_path) if results_path else RESULTS_PATH
+    history_directory = path.with_name(f"{path.stem}_history")
+    if not history_directory.exists():
+        return []
+    scans = []
+    for snapshot in history_directory.glob("*.json"):
+        data = json.loads(snapshot.read_text(encoding="utf-8"))
+        validate_findings(data["findings"])
+        scans.append(data)
+    scans.sort(key=lambda item: item.get("completed_at", ""), reverse=True)
+    return scans[:limit]
 
 
 def atomic_write(data, results_path=None):
@@ -159,7 +177,7 @@ class NetworkScanService:
             ])
             completed = utc_now()
             partial = scan_result.get("outcome") == "PARTIAL"
-            atomic_write({
+            result = {
                 "schema_version": 1, "scanner": "network",
                 "source": "live-network-scan", "job_id": job_id,
                 "provider": scan_result.get("provider", str(provider).upper()),
@@ -179,7 +197,11 @@ class NetworkScanService:
                     "total": len(findings),
                     "open": sum(f["status"] == "OPEN" for f in findings),
                 },
-            }, self.results_path)
+            }
+            results_path = Path(self.results_path) if self.results_path else RESULTS_PATH
+            history_directory = results_path.with_name(f"{results_path.stem}_history")
+            atomic_write(result, history_directory / f"{job_id}.json")
+            atomic_write(result, results_path)
             state = "PARTIAL" if partial else "SUCCEEDED"
             issues = [
                 f"{cloud}: {message}"

@@ -6,6 +6,8 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[character]);
   const state = { selectedIndex: null, search: "", severity: "", status: null, analyzing: false };
+  const pageParams = new URLSearchParams(window.location.search);
+  let autoAnalyzeRequested = pageParams.get("analyze") === "1";
   let shared;
   let source = [];
   let reviewRows = [];
@@ -39,6 +41,16 @@
   function selectedFinding() {
     const item = source.find(({ index }) => index === state.selectedIndex);
     return item && item.finding;
+  }
+
+  function requestedFinding() {
+    const findingId = pageParams.get("finding_id");
+    if (findingId) {
+      return source.find(({ finding }) => String(finding.finding_id || "") === findingId) || null;
+    }
+    const indexParam = pageParams.get("finding_index");
+    const index = indexParam === null ? NaN : Number(indexParam);
+    return Number.isInteger(index) ? source.find((item) => item.index === index) : null;
   }
 
   function providerFor(finding) {
@@ -202,7 +214,13 @@
     const selector = $("aiFindingSelect");
     const previous = state.selectedIndex;
     selector.innerHTML = `<option value="">Select a security finding</option>${source.map(({ finding, index }) => `<option value="${index}">${esc(severityOf(finding))} · ${esc(finding.finding_id || `Record ${index + 1}`)} — ${esc(finding.finding || "Untitled finding")}</option>`).join("")}`;
-    if (!source.some(({ index }) => index === previous)) {
+    const requested = requestedFinding();
+    const hasRequestedFinding = pageParams.has("finding_id") || pageParams.has("finding_index");
+    if (requested) {
+      state.selectedIndex = requested.index;
+    } else if (hasRequestedFinding) {
+      state.selectedIndex = null;
+    } else if (!source.some(({ index }) => index === previous)) {
       state.selectedIndex = reviewRows[0]?.index ?? source[0]?.index ?? null;
     }
     selector.value = state.selectedIndex == null ? "" : String(state.selectedIndex);
@@ -339,6 +357,17 @@
     }
     renderReadiness();
     renderFindingDetails();
+    if (autoAnalyzeRequested) {
+      autoAnalyzeRequested = false;
+      const finding = selectedFinding();
+      if (!finding) {
+        $("aiLive").textContent = "The selected dashboard finding is not available in the AI review dataset.";
+      } else if (state.status?.models_available && analysisInput(finding)) {
+        await analyzeSelected();
+      } else {
+        $("aiLive").textContent = "AI remediation is unavailable for this finding because the model or required finding details are unavailable.";
+      }
+    }
   }
 
   function init() {

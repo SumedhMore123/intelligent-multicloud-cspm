@@ -1,97 +1,151 @@
 # Intelligent Multi-Cloud Security Posture Management Platform
 
-An undergraduate cybersecurity project for building a practical Cloud Security Posture Management (CSPM) platform that discovers cloud resources, detects security misconfigurations, stores findings, and uses AI/ML to analyze and prioritize security issues.
+SPIDY is an undergraduate cybersecurity project that demonstrates an intelligent
+Cloud Security Posture Management (CSPM) platform for AWS, Microsoft Azure,
+and Google Cloud Platform (GCP). It discovers cloud configuration, evaluates
+that configuration against security rules, organizes results as normalized
+findings, provides contextual AI/ML analysis, and supports incident and
+remediation workflows.
 
-## Project Overview
+The project is centered on the CSPM objective:
 
-The platform is designed to monitor cloud environments such as:
+```text
+Cloud providers
+  -> read-only API collectors
+  -> resource inventory
+  -> configuration and exposure checks
+  -> standardized security findings
+  -> AI/ML classification and risk analysis
+  -> dashboard, incidents, remediation, and audit reporting
+```
 
-- AWS
-- Microsoft Azure
-- Google Cloud Platform (GCP) — planned/extensible
-
-The system follows this high-level flow:
-
-Cloud Providers → API Connectors → Resource Discovery → Asset Inventory → CSPM Security Scanning → Security Findings → AI/ML Analysis → CSPM Dashboard → Reports & Alerts
+This repository combines a legacy OIDC-authenticated CSPM dashboard and live
+Python scanners with a newer FastAPI/React SPIDY application foundation. The
+two implementations must be understood separately when assessing feature
+status.
 
 ## Core Security Areas
 
-### IAM & Access Security
-- Excessive permissions
-- MFA-related checks
-- IAM policy security
-- Least-privilege checks
-- Credential-related checks
+### IAM and access security
 
-### Infrastructure & Network Security
-- Public exposure
-- Open ports
-- Security Group / NSG misconfigurations
-- Network security checks
-- Internet-exposed resources
+- Excessive or overly permissive IAM access
+- Missing MFA
+- Long-lived or unused access keys
+- Account security configuration
+- Read-only AWS IAM data collection
 
-### Data, Monitoring & Compliance
-- Public storage
-- Encryption configuration
-- Logging and monitoring
-- CIS-related checks
-- Compliance gaps
+### Network security
 
-## AI/ML Intelligence Layer
+- Publicly exposed SSH and RDP ports
+- Broad ingress and egress rules
+- Public IP and load-balancer exposure
+- Firewall and network security group configuration
+- Route and effective-path analysis
+- Unattached network interfaces and unused public IPs
+- Cross-environment and lateral network risk
 
-The AI/ML layer operates on findings produced by the CSPM scanners. Planned capabilities include:
+### Data, monitoring, and compliance
 
-- Finding prioritization
-- Finding correlation
-- Context-aware remediation recommendations
-- Natural-language security summaries
+- Public S3 buckets, policies, and objects
+- Missing S3 default encryption
+- S3 Public Access Block configuration
+- Implemented network CIS-aligned checks
+- Compliance evidence and standardized findings
+- Future monitoring and compliance collectors
 
-The initial security detection remains rule-based; AI/ML is used to analyze and interpret the resulting findings.
+## Current implementation
 
-## Current Development Status
+### Implemented CSPM capabilities
 
-The first development milestone is the AWS Infrastructure & Network Security scanner.
+| Area | Implemented capability |
+| --- | --- |
+| AWS IAM | Live IAM discovery and rule-based findings through the legacy dashboard backend |
+| AWS data | S3 ACL, policy, object, Public Access Block, and encryption checks |
+| AWS network | EC2, VPC, route, security group, NACL, gateway, interface, IP, and load-balancer inventory |
+| Azure network | VM, VNet, route, NSG, public IP, firewall, load-balancer, application-gateway, and gateway collection |
+| GCP network | Instance, network, subnet, route, firewall, address, forwarding-rule, and router collection |
+| Finding model | Standardized severity, category, resource, evidence, recommendation, and status fields |
+| Dashboard | OIDC-authenticated legacy dashboard and React SPIDY interface |
+| Incident workflow | Incident, finding-link, comment, status, assignment, and audit model/API |
+| AIML | Finding classification, contextual risk assessment, RAG retrieval, remediation comparison, explanations, and assistant foundations |
+| Remediation safety | Proposal validation, alternative comparison, approval lifecycle, and audit hashing |
+| Deployment | Dockerfiles and Docker Compose configuration for MySQL, FastAPI, and the React frontend |
 
-Current capabilities:
+### CSPM status and boundaries
 
-- Connect to AWS using Boto3
-- Discover AWS Security Groups
-- Read inbound Security Group rules
-- Generate standardized security findings
-- Detect `NET-001: SSH exposed to the Internet`
-- Identify the affected Security Group by name and ID
-- Scan S3 bucket ACLs for public access with `DATA-001`
-- Check S3 default server-side encryption with `DATA-002`
+| Feature | Status |
+| --- | --- |
+| Live IAM and network scans | Available in the legacy OIDC dashboard and Python scanner modules |
+| Live AWS data/S3 scan | Available in the legacy dashboard |
+| Azure and GCP network scans | Implemented at the collector/rule level; live credentials and coverage must be verified |
+| Database-backed FastAPI workflow | Implemented in the isolated `spidy_backend` application |
+| React frontend | Implemented route/layout foundation with real API integration surfaces |
+| AIML models | Advisory artifacts and endpoints exist; runtime/model readiness must be verified for the deployment environment |
+| Gemini | Integration is prepared but live configuration and a successful provider response are not guaranteed |
+| Scanner worker | Queue and lifecycle APIs exist, but the new FastAPI queue has no verified production worker |
+| Cloud remediation | Remediation is proposal, validation, approval, and audit only; real cloud execution is disabled |
+| Tenant scoping | Unresolved for a shared production deployment |
+| Public deployment | Not authorized; controlled staging is the current target |
 
-## Current Project Structure
+The AI/ML layer must not be described as a replacement for scanner findings.
+Detection remains rule- and configuration-based. AI/ML provides classification,
+risk assessment, explanation, retrieval, and prioritization around those
+findings.
+
+## System architecture
+
+```text
+AWS / Azure / GCP
+        |
+        v
+Read-only cloud collectors and credential handling
+        |
+        v
+Resource inventory and CSPM security rules
+        |
+        v
+Standardized findings and evidence
+        |
+        v
++----------------------------+
+| AI/ML analysis             |
+| classification             |
+| contextual risk            |
+| RAG remediation retrieval  |
+| finding explanations       |
++----------------------------+
+        |
+        v
+Dashboard / FastAPI API / incident and remediation workflows
+        |
+        v
+MySQL database and audit records
+```
+
+## Repository structure
 
 ```text
 intelligent-multicloud-cspm/
-├── backend/                 # API, authentication, cloud connections, and tests
-├── network_scanner/         # Multi-provider network inventory and analysis
-├── data_scanner/            # Data-security scanner and rules
-├── iam-scanner/             # IAM scanner
+├── backend/                 # Legacy OIDC CSPM API and live scanner integration
+├── network_scanner/         # AWS, Azure, and GCP network inventory and analysis
+├── data_scanner/            # AWS S3 public-access and encryption checks
+├── iam-scanner/             # IAM scanner source
 ├── Dashboard/
-│   ├── code/                # Dashboard pages, styles, and client-side scripts
-│   └── README.md
-├── cloud_credentials.py     # Shared AWS session creation
-├── start-dashboard.*        # Windows dashboard launchers
-├── stop-dashboard.*         # Windows dashboard shutdown launchers
-├── requirements.txt
-├── .env.example             # OIDC settings template; copy to ignored .env
-└── README.md
+│   └── code/                # Legacy authenticated browser dashboard
+├── spidy_backend/           # Isolated FastAPI, SQLAlchemy, AIML, and API foundation
+├── spidy_frontend/          # React/Vite/Tailwind SPIDY frontend
+├── docs/                    # Deployment, readiness, testing, and phase reports
+├── synthetic_cspm_fdataset.csv
+├── .github/workflows/       # Backend and frontend CI
+├── docker-compose.yml       # MySQL, backend, and frontend services
+├── start-dashboard.*        # Windows legacy dashboard launchers
+├── stop-dashboard.*         # Windows legacy dashboard stop scripts
+└── requirements.txt
 ```
 
-The root also contains the ML notebooks, their sample dataset/package, and a
-project handoff PDF. Dashboard logs, scan results, Python environments,
-dependency caches, and local `.env` files are generated/local-only and excluded
-by `.gitignore`.
+## Finding structure
 
-## Finding Structure
-
-Security findings are represented using a common structure so that findings from different scanners can later be stored in the same database and consumed by the AI/ML layer.
-
-Example fields:
+Findings use a common normalized structure:
 
 ```text
 rule_id
@@ -103,6 +157,10 @@ description
 evidence
 recommendation
 status
+provider
+region
+service
+detected_at
 ```
 
 Example:
@@ -115,67 +173,89 @@ Category: Network Security
 Severity: HIGH
 Description: SSH exposed to the Internet
 Evidence: TCP port 22 allows 0.0.0.0/0
-Recommendation: Restrict SSH access to trusted IP ranges.
+Recommendation: Restrict SSH access to trusted IP ranges
 Status: OPEN
 ```
 
-## Technology Stack
+The dashboard integration adapter converts canonical scanner findings into the
+dashboard record shape. This separates scanner, API, persistence, and UI
+responsibilities.
 
-- Python
-- Boto3
-- AWS APIs
-- Git & GitHub
-- Pytest
-- AI/ML components — planned
-- Static dashboard available under `Dashboard/code`
-- Scanner-to-dashboard serialization adapter available under `network_scanner/integrations`
+## AI/ML intelligence
 
-## Security Principles
+The AI/ML layer operates on scanner findings and includes:
 
-The project follows basic cloud-security engineering principles:
+- Finding classification
+- Contextual risk scoring
+- Finding category prediction
+- RAG retrieval from remediation knowledge
+- Remediation alternative comparison
+- Finding explanations and follow-up conversations
+- Gemini-based response generation where configured
 
-- Least privilege
-- Read-only access for scanning where possible
-- No hard-coded credentials
-- Modular security rules
-- Standardized findings
-- Test environments for intentionally insecure configurations
+The included model artifacts and knowledge base are advisory. The system must
+report unavailable or degraded components rather than fabricate predictions.
+The model, RAG, and LLM outputs do not perform provider actions or cloud
+changes.
 
-## Development Roadmap
+The read-only Google Colab deliverable is
+[Security_Intelligence_Copilot_Fridat_Enhanced.ipynb](./Security_Intelligence_Copilot_Fridat_Enhanced.ipynb).
+It consumes grounded CSPM findings and CSV exports for Gemini explanations,
+validates citations against retrieved records, and does not modify cloud
+environments.
 
-1. Complete AWS network-security checks
-2. Add EC2/VPC security checks
-3. Add IAM security scanner
-4. Add data, monitoring, and compliance scanner
-5. Expose scanner results through a centralized findings API
-6. Integrate a centralized findings database
-7. Develop AI/ML analysis
-8. Build the centralized CSPM dashboard
-9. Add reporting and notifications
-10. Extend the platform toward multi-cloud support
+## Database-backed SPIDY backend
 
-## Dashboard integration contract
+The isolated FastAPI service is implemented in `spidy_backend`. It uses
+FastAPI, SQLAlchemy, Uvicorn, MySQL-compatible migrations, and Pydantic.
 
-`network_scanner.integrations.dashboard.to_dashboard_finding()` converts the
-canonical scanner finding into the dashboard record shape. The dashboard
-normally uses its bundled sample data, but
-`Dashboard/code/integration-config.js` can opt into an endpoint that returns
-either a JSON array or `{ "findings": [...] }`. This keeps scanner, API, and
-UI responsibilities separate while the findings API is being developed.
+Its domain model includes:
 
-## Running a live IAM scan
+- Users, roles, permissions, and authentication
+- Cloud providers and accounts
+- Cloud resources
+- Scanner runs
+- Security findings and finding history
+- AIML analysis runs and predictions
+- Risk assessments
+- Incidents, comments, findings, and events
+- Remediation recommendations and alternatives
+- Approval and validation records
+- Assistant conversations and messages
+- Hash-chained audit events
 
-## Quick-start dashboard
+The API exposes health, authentication, account, resource, finding, scan,
+incident, dashboard, AIML, remediation, approval, and audit routes.
 
-The dashboard uses OIDC Authorization Code flow with PKCE. Configure an OIDC
-application with this callback URL:
+## React frontend
+
+The React/Vite frontend is maintained in `spidy_frontend`. It provides:
+
+- Dashboard overview
+- Cloud account management
+- Findings and filtering
+- Resource inventory
+- Scan lifecycle
+- Incidents
+- AI intelligence status and advisory analysis
+- Remediation and approval workflows
+- Audit logs
+- Settings
+
+The frontend is an implementation foundation. It does not execute provider
+scans or perform cloud mutations by itself.
+
+## Legacy OIDC dashboard quick start
+
+The legacy dashboard uses OIDC Authorization Code flow with PKCE. Configure an
+OIDC application with this callback URL:
 
 ```text
 http://127.0.0.1:8765/auth/callback
 ```
 
-Set the issuer, client ID, and client secret in the process environment before
-starting the app. For example, in PowerShell:
+Set the issuer, client ID, client secret, and redirect URI in the process
+environment:
 
 ```powershell
 $env:OIDC_ISSUER = "https://your-provider.example/"
@@ -185,223 +265,378 @@ $env:OIDC_REDIRECT_URI = "http://127.0.0.1:8765/auth/callback"
 $env:CSPM_DASHBOARD_URL = "http://127.0.0.1:8000"
 ```
 
-For a double-click launch from Windows Explorer, copy `.env.example` to `.env`
-in the project root and replace the placeholder values. The launcher reads only
-the OIDC/dashboard settings from this file; process environment variables take
-precedence. `.env` is ignored by Git and must not be committed. Stop and restart
-the dashboard after changing the file.
+For a local `.env` file, copy `.env.example` to `.env` and replace the
+placeholder values. `.env` is ignored by Git and must never be committed.
+Process environment variables take precedence over the file.
 
-For an identity provider that requires client credentials in the token request
-body, set `OIDC_TOKEN_AUTH_METHOD` to `client_secret_post`; the default is
-`client_secret_basic`. Never commit the client secret. The backend verifies
-the OIDC issuer, audience, nonce, expiration, and signature, and keeps session
-tokens in HttpOnly cookies and server memory.
+Start and stop the legacy dashboard on Windows:
 
-On Windows, double-click [`start-dashboard.bat`](./start-dashboard.bat). It
-starts the authenticated dashboard and API together, then opens the sign-in
-page at `http://127.0.0.1:8000/code/login.html`. Do not start a separate
-`http.server`; it cannot enforce the dashboard access gate. Double-click
-[`stop-dashboard.bat`](./stop-dashboard.bat) when you are finished.
+```powershell
+.\start-dashboard.bat
+.\stop-dashboard.bat
+```
 
-Each OIDC identity has separate cloud-scope configuration, scan status, and
-result files under a directory named by a hash of the issuer and subject. AWS
-can use the server's SDK profile/credential chain or direct access-key entry;
-Azure uses `DefaultAzureCredential`, and GCP uses Application Default
-Credentials. OIDC sign-in does not exchange an identity-provider token for
-cloud credentials. In a shared deployment, restrict backend identities and
-permissions accordingly.
+The application is intended to be reached through
+`http://127.0.0.1:8000/code/login.html`. Do not use a standalone
+`http.server`, because it cannot enforce the dashboard access gate.
 
-After signing in, open **Settings → Cloud Connections**:
+OIDC identities have separate cloud scope and scan-result data. OIDC sign-in
+does not exchange provider identity tokens for AWS, Azure, or GCP credentials.
 
-- **AWS:** sign in with AWS CLI/SSO (`aws sso login` for an SSO profile), then
-  choose **Detect AWS account**. The default SDK credential chain is used unless
-  a profile or role is specified under **Advanced**. You can also save directly;
-  the save action verifies the account. Alternatively, select **Enter access
-  keys directly** and enter an active, matching access-key pair for a dedicated
-  read-only IAM user. This form does not support temporary credentials that
-  require a session token; use AWS CLI or SDK credentials for those.
-  Direct keys are held in backend process memory for up to eight hours, and are
-  cleared on logout or backend restart; only non-secret scope metadata is saved.
-  Static IAM keys are not recommended for shared or hosted deployments.
-- **Azure:** run `az login`, choose **Find subscriptions**, and select the
-  subscription to scan.
-- **Google Cloud:** run `gcloud auth application-default login`, set the
-  intended project with `gcloud config set project <project-id>` if needed, and
-  choose **Detect Google Cloud project**.
+## Cloud connections
 
-If AWS reports `InvalidClientTokenId` for direct entry, confirm the Access Key
-ID and Secret Access Key are an active matching IAM key pair. Do not enter an
-AWS console password, Google sign-in credentials, or temporary STS/SSO keys
-(which also require a session token). For CLI/SDK credentials, verify the same
-identity with `aws sts get-caller-identity` (add `--profile <profile>` for a
-named profile). Refresh an AWS SSO session with `aws sso login --profile
-<profile>`, or update the local profile credentials. When using the default
-credential chain, check that stale AWS credential environment variables are
-not overriding the profile.
-Never paste cloud keys into the dashboard or chat.
+### AWS
 
-Confirm the auto-filled connection label and choose **Test and save connection**.
-The app saves the scope only after the provider check succeeds. AWS checks the
-caller identity and, if configured, access to the Security Hub event queue;
-Azure checks subscription access; Google Cloud checks network-list access.
-Individual scans can still require additional read permissions, listed below.
-Direct AWS keys are sent only to the loopback API, never returned to the page or
-written to disk. Do not paste credentials into chat, source files, or logs.
+- AWS CLI or SSO credentials
+- Named AWS SDK profiles
+- Assume-role configuration
+- Direct read-only access-key entry
+- Standard AWS SDK credential chain
 
-For live notifications, optionally add a **Security Hub EventBridge SQS queue
-URL** under AWS **Advanced**. In AWS, enable Security Hub, create an EventBridge
-rule for Security Hub Findings events, and target that SQS queue. Its queue
-policy must allow `events.amazonaws.com` to send messages from your rule.
-The configured AWS identity needs `sqs:GetQueueAttributes`,
-`sqs:ReceiveMessage`, and `sqs:DeleteMessage` on the queue. The dashboard reads
-and deletes received messages after processing them.
+Direct access keys are held in backend memory for a limited session and are
+never returned to the browser or written to disk. Temporary credentials require
+the session-token workflow or AWS CLI/SDK credential-chain configuration.
 
-On sign-in, users without a saved cloud connection land on the Cloud
-Connections setup. They can connect a provider first or choose **Explore sample
-dashboard**. Demo mode is clearly labeled; its bundled findings are not from
-the user's cloud. After a connection is saved, the dashboard explains that live
-results appear only after scans run and unscanned areas may still contain
-sample findings.
+Verify credentials before saving:
 
-Start the local API from the repository root:
+```powershell
+aws sts get-caller-identity
+aws sts get-caller-identity --profile <profile>
+aws sso login --profile <profile>
+```
+
+Never paste console passwords or cloud credentials into source code, chat,
+logs, or browser storage.
+
+### Azure
+
+Run `az login`, select a subscription, or configure
+`DefaultAzureCredential` for supported SDK authentication.
+
+### Google Cloud
+
+Run:
+
+```powershell
+gcloud auth application-default login
+gcloud config set project <project-id>
+```
+
+Choose the intended GCP project in the dashboard and provide the required
+read-only API permissions.
+
+## Live IAM scan
+
+Start the legacy API from the repository root:
 
 ```powershell
 & .venv\Scripts\python.exe -m backend.server
 ```
 
-After signing in, connect AWS in **Settings → Cloud Connections**, then select
-**Run IAM scan**. The backend binds to `127.0.0.1:8765` and uses the saved CLI
-profile or in-memory direct AWS credentials. The IAM scan requires only the
-read operations used by the scanner: `iam:ListUsers`,
-`iam:ListMFADevices`, `iam:ListAccessKeys`, `iam:GetAccessKeyLastUsed`, and
-`iam:ListAttachedUserPolicies`.
+After signing in, connect AWS and select **Run IAM scan**. The IAM scanner
+uses:
 
-Attach a read-only policy containing these actions to the identity used by
-the scanner, for example:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "iam:ListUsers",
-        "iam:ListMFADevices",
-        "iam:ListAccessKeys",
-        "iam:GetAccessKeyLastUsed",
-        "iam:ListAttachedUserPolicies"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
+```text
+iam:ListUsers
+iam:ListMFADevices
+iam:ListAccessKeys
+iam:GetAccessKeyLastUsed
+iam:ListAttachedUserPolicies
 ```
 
-The scanner does not create or modify IAM resources. The policy must be
-attached by an AWS administrator; the scanner cannot grant itself access.
+The IAM scanner only reads AWS configuration. It does not create, modify, or
+delete IAM resources.
 
-The Network Security page uses the same backend. Connect the selected provider
-in **Settings → Cloud Connections**, then choose AWS, Azure, GCP, or all
-connected providers and select **Run network scan**. An organization ID can also be supplied to include
-organization-level hierarchical firewall policies. The provider SDKs are
-listed in `requirements.txt`. Use read-only cloud identities.
+## Live network scan
 
-The Dashboard's **Scan all resources** action runs AWS IAM and data scans when
-AWS is connected, plus a network scan across all configured providers. It
-refreshes the Dashboard with successful scan results; network access or
-coverage errors are reported without discarding previous results.
+Connect the selected provider under Cloud Connections, then run AWS, Azure,
+GCP, or all-provider network assessment.
 
-The Findings Trend chart displays a rolling 30-day or 12-week view. If the
-current findings contain fewer than two dated periods, it shows a clearly
-labeled illustrative sample curve; those synthetic counts are for visualization
-only and are not cloud findings or scan history.
+The scanner inventory includes:
 
-While the backend is running, authenticated users with active sessions are
-rescanned every five minutes. The shared notification bell polls every 30
-seconds while a dashboard page is open; the Alerts page shows recent scheduled
-scan notifications and configured AWS Security Hub events. Browser/dashboard
-notifications require the local dashboard to remain open, and scheduled scans
-stop when the backend process stops.
+- Virtual networks and subnets
+- Route tables and gateways
+- Firewall rules and network security groups
+- Public IP addresses
+- Instances or virtual machines
+- Network interfaces
+- Load balancers and listeners
+- Peering or cross-network relationships
 
-The scanner inventories compute, virtual networks, subnets, routes, gateways,
-public IPs, firewall rules, and supported load-balancer entry points. It
-calculates exposure from cloud configuration only and never sends traffic to
-scanned addresses. AWS needs EC2 describe permissions for VPCs, subnets,
-route tables, security groups, network ACLs, instances, interfaces, addresses,
-internet/NAT gateways, and peerings; ELBv2 `DescribeLoadBalancers` enables
-load-balancer inventory. Azure needs read access to Compute VMs and the
-Network interfaces, public IPs, VNets, route tables, NSGs, firewalls, load
-balancers, application gateways, and virtual network gateways it scans. GCP
-needs read access to Compute instances, networks, subnets, routes, firewall
-rules, addresses, forwarding rules, and routers. Scans with some unavailable
-providers or services are marked partial and preserve the error/coverage
-details instead of treating missing data as a clean assessment.
+The scanner evaluates cloud configuration and effective network paths. It does
+not send traffic to workload IP addresses or prove that an application process
+is listening. Configuration-permitted routes do not prove runtime reachability.
 
-Results and aggregate resource/exposure/severity metrics are stored in
-`scan_results/latest_network_scan.json` and replace only live Network records
-in the shared dashboard collection. The displayed CIS-aligned score covers
-only the network checks implemented by this scanner; it is not a full CIS
-AWS, Azure, or GCP benchmark assessment.
+Scans with unavailable providers or services are marked partial and preserve
+coverage errors rather than treating missing evidence as a clean assessment.
 
-The Data & Compliance page uses the saved AWS connection. Select **Run data
-scan** to scan S3 bucket ACL and bucket-policy exposure, Public
-Access Block context, and default encryption. The data scanner requires these
-read-only permissions:
-`s3:ListAllMyBuckets`, `s3:GetBucketAcl`, `s3:GetBucketPolicyStatus`,
-`s3:GetBucketPublicAccessBlock`, `s3:ListBucket`, `s3:GetObjectAcl`, and
-`s3:GetEncryptionConfiguration`. A bucket without a policy or Public Access
-Block configuration is treated as a normal empty configuration; other
-permission errors fail the scan instead of being reported as a clean result.
-Object ACL scanning enumerates objects in each bucket, so scan duration and
-required API calls increase with bucket size.
-Results are stored in
-`scan_results/latest_data_scan.json` and replace only live Data records in
-the shared dashboard collection. An empty successful result is valid and
-means no matching S3 findings were detected.
+### AWS network permissions
 
-Successful results are atomically written to the generated
-`scan_results/latest_iam_scan.json`; failed scans leave the previous success
-untouched. The browser stores the latest successful live result in local
-storage so the IAM page and main dashboard use the same live collection after
-navigation or refresh. Before a live scan, the existing sample fixture
-remains active.
+The AWS network collector requires read access including:
 
-## Scanner sources
+```text
+ec2:DescribeRegions
+ec2:DescribeVpcs
+ec2:DescribeSubnets
+ec2:DescribeRouteTables
+ec2:DescribeSecurityGroups
+ec2:DescribeNetworkAcls
+ec2:DescribeInstances
+ec2:DescribeNetworkInterfaces
+ec2:DescribeAddresses
+ec2:DescribeInternetGateways
+ec2:DescribeNatGateways
+ec2:DescribeVpcPeeringConnections
+elasticloadbalancing:DescribeLoadBalancers
+elasticloadbalancing:DescribeListeners
+```
 
-The IAM scanner was copied from the repository's `iam-scanner` branch and the
-S3/data scanner was copied from `feature/data-compliance`. These scanners are
-kept in separate folders so they can be integrated into the common findings
-pipeline without changing the existing network scanner.
+Additional AWS inventory and rule coverage requires corresponding read-only
+permissions.
 
-## AI intelligence source
+### Azure network permissions
 
-The repository's current AI intelligence deliverable is the read-only Google
-Colab notebook [Security_Intelligence_Copilot_Fridat_Enhanced.ipynb](./Security_Intelligence_Copilot_Fridat_Enhanced.ipynb).
-It uses the common scanner findings and related CSV exports as grounded
-context for Gemini explanations, validates citations against retrieved
-records, and does not connect to or modify AWS, Azure, or GCP environments.
-The notebook installs `google-genai` and `ipywidgets` inside its Colab
-environment; those packages are intentionally not added to the local scanner
-runtime requirements.
+Azure requires read access for virtual machines, network interfaces, public IPs,
+virtual networks, route tables, network security groups, Azure Firewall,
+load balancers, application gateways, virtual network gateways, and relevant
+ExpressRoute or policy resources.
 
-The dashboard's [AI Intelligence page](./Dashboard/code/ai.html) remains a
-safe, grounded review surface until a provider, credential-management flow,
-and backend boundary are approved. It now consumes the same persisted live
-IAM, Network, and Data findings as the dashboard, allows analysts to select
-findings, and shows their recorded evidence and context. It does not make
-provider calls or enable analysis. No API key is stored in this repository or
-browser storage.
+### GCP network permissions
 
-## Team
+GCP requires read access for compute instances, networks, subnetworks, routes,
+firewall rules, addresses, forwarding rules, routers, and optional organization
+firewall policies.
 
-The project is developed by a four-member undergraduate team with responsibilities across:
+## Live data and compliance scan
 
-- Cloud Infrastructure & Network Security
+The AWS data scanner evaluates S3 for:
+
+- Public bucket ACLs
+- Public bucket policies
+- Public Access Block configuration
+- Public objects
+- Missing default server-side encryption
+
+Required read-only permissions include:
+
+```text
+s3:ListAllMyBuckets
+s3:GetBucketAcl
+s3:GetBucketPolicyStatus
+s3:GetBucketPublicAccessBlock
+s3:ListBucket
+s3:GetObjectAcl
+s3:GetEncryptionConfiguration
+```
+
+An empty successful result means no matching S3 finding was detected. Missing
+bucket policy or Public Access Block configuration is handled as empty
+configuration; unrelated AWS permission failures do not become a clean result.
+Object ACL enumeration can increase scan duration for buckets containing many
+objects.
+
+## Network scanner implementation map
+
+| Provider | Inventory and API families | Implemented analysis |
+| --- | --- | --- |
+| AWS | EC2 and ELB/ELBv2 describe APIs | Effective public paths, risky ports, broad ingress/egress, lateral access, peering, unattached interfaces, and unused public IPs |
+| Azure | Compute and Network resource APIs | VM/load-balancer exposure through routes and NSGs, risky ports, broad rules, peering, unattached interfaces, and unused public IPs |
+| GCP | Compute instance, network, firewall, route, address, forwarding-rule, and router APIs | Public instance/forwarding-rule paths, risky ports, broad rules, peering, and reserved public IP exposure |
+
+Coverage gaps include controls not collected by the current provider evidence,
+including AWS Transit Gateway, endpoints, EKS and RDS; Azure Flow Logs, AKS,
+private endpoints and Network Watcher; and GCP Flow Logs, GKE, Cloud SQL,
+private services and network reachability controls.
+
+The remaining implementation sequence is to add missing resource and control
+collectors, monitoring and logging evidence, TLS/WAF/DDoS checks, public
+database and DNS checks, and cross-cloud attack-path analysis. Each new
+collector must preserve partial coverage reporting and avoid unsupported
+reachability claims.
+
+## Technology stack
+
+- Python
+- FastAPI and Uvicorn
+- SQLAlchemy and Alembic
+- Pydantic
+- MySQL
+- React, Vite, Tailwind CSS
+- Boto3 and AWS APIs
+- Azure SDK
+- Google Cloud Compute SDK
+- scikit-learn, pandas, NumPy, and joblib
+- Google Gemini interface
+- Pytest and Vitest
+- Docker and Docker Compose
+- GitHub Actions
+- Git and GitHub
+
+## Security principles
+
+- Least-privilege, read-only cloud identities
+- No hard-coded cloud credentials
+- No cloud secrets in browser storage or logs
+- OIDC/PKCE or bearer-token authentication
+- Role-based authorization
+- Explicit CSPM finding evidence
+- Modular provider-specific and rule-specific implementation
+- Partial-scan reporting
+- Human approval for remediation
+- Hash-linked audit events
+- No provider mutation during advisory analysis
+- Safe unavailable states for missing models or provider evidence
+
+## FastAPI backend setup
+
+Create an isolated environment:
+
+```powershell
+python -m venv spidy_backend\.venv
+.\spidy_backend\.venv\Scripts\python.exe -m pip install -r spidy_backend\requirements.txt
+```
+
+Configure variables from `spidy_backend/.env.example`. The FastAPI application
+reads process environment variables and does not automatically read a `.env`
+file.
+
+Development settings:
+
+```powershell
+$env:SPIDY_ENVIRONMENT = "development"
+$env:SPIDY_DEBUG = "false"
+$env:SPIDY_PORT = "8080"
+```
+
+Run the service:
+
+```powershell
+.\spidy_backend\.venv\Scripts\python.exe -m spidy_backend.run
+```
+
+Open API documentation at:
+
+```text
+http://127.0.0.1:8080/docs
+```
+
+Public registration is disabled by default. Production requires a non-wildcard
+CORS configuration, a strong secret key, and explicit database configuration.
+Gemini keys and OIDC secrets must remain server-side.
+
+## React frontend setup
+
+```powershell
+cd spidy_frontend
+npm.cmd install
+Copy-Item .env.example .env.local
+npm.cmd run dev
+```
+
+`VITE_API_BASE_URL` is optional. When the backend is unavailable, the frontend
+shows an unavailable state rather than fabricated CSPM metrics.
+
+Build and test:
+
+```powershell
+npm.cmd run build
+npm.cmd test
+```
+
+## Database migrations
+
+Alembic migration revisions exist for the new SPIDY schema. Review generated
+SQL before applying it to a database:
+
+```powershell
+python -m alembic -c spidy_backend/alembic.ini upgrade --sql head
+python -m alembic -c spidy_backend/alembic.ini upgrade head
+```
+
+Run migrations only against an explicitly confirmed disposable development
+database or a controlled MySQL environment. A final MySQL migration is not yet
+part of a verified public deployment.
+
+## Docker
+
+The Docker Compose stack provides MySQL, the FastAPI backend, and the React
+frontend:
+
+```powershell
+docker compose up --build
+```
+
+Required Compose secrets and database settings must be supplied through the
+environment. Docker Compose validation requires Docker Engine and a suitable
+host environment.
+
+## Testing
+
+Backend tests:
+
+```powershell
+.\spidy_backend\.venv\Scripts\python.exe -m pytest spidy_backend\tests -q
+```
+
+Frontend tests:
+
+```powershell
+npm.cmd test --prefix spidy_frontend -- --reporter=dot
+npm.cmd run build --prefix spidy_frontend
+```
+
+CI is configured in `.github/workflows/ci.yml` for backend compilation/tests
+and frontend tests/builds. Current report records and limitations should be
+reviewed before citing test results as a production validation.
+
+## Testing status
+
+- Backend unit and integration test modules exist
+- Frontend route and responsive-navigation tests exist
+- Legacy scanner and service tests exist
+- A backend test run has passed locally for the known-safe suite
+- AIML availability tests require a compatible and fully loaded runtime
+- Live MySQL migration is not performed
+- Docker Engine validation is pending on the host
+- GitHub Actions results require actual workflow execution
+- Production benchmark, penetration test, and disaster-recovery restoration
+  evidence are not completed
+
+## Deployment readiness
+
+The project is suitable for controlled staging only. Production deployment is
+blocked until:
+
+1. Tenant and account scoping is implemented in the database and every
+   security-sensitive API route.
+2. AIML model artifacts are verified with a compatible runtime.
+3. Gemini is configured server-side and verified with a successful live call.
+4. A scanner worker and live provider credential lifecycle are implemented and
+   tested.
+5. Read-only AWS, Azure, and GCP connectors are verified in sandbox accounts.
+6. Alembic migrations are executed against a confirmed MySQL environment.
+7. Docker, Compose, and CI validation are completed.
+8. Security review and monitoring requirements are approved.
+
+No public cloud deployment, paid infrastructure, or live cloud mutation should
+be implied by this repository.
+
+## Project team
+
+The project is developed by a four-member undergraduate team with responsibilities
+across:
+
+- Cloud Infrastructure and Network Security
 - Cloud IAM Security
-- Cloud Data, Monitoring & Compliance
+- Cloud Data, Monitoring, and Compliance
 - AI/ML Security Intelligence
 
-## Important
+Add individual team names and their specific deliverables before final academic
+submission.
 
-This project is an academic prototype intended to demonstrate CSPM concepts and cloud-security engineering practices. It is not intended to replace commercial CSPM platforms.
+## Academic scope
+
+This project is an academic prototype for demonstrating multi-cloud CSPM
+concepts and cloud-security engineering practices. It is not intended to
+replace commercial CSPM platforms and must not be presented as a fully
+operational production service.

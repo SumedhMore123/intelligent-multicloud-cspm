@@ -71,7 +71,12 @@
       const payload = await response.json();
       if (payload.source === "live-network-scan") {
         applyLiveNetwork(payload);
-        $("networkLive").textContent = `Last successful live network scan completed. ${payload.findings.length} findings recorded.`;
+        const limitedCoverage = payload.outcome === "PARTIAL" ||
+          (Array.isArray(payload.coverage_errors) && payload.coverage_errors.length > 0) ||
+          (payload.provider_errors && Object.keys(payload.provider_errors).length > 0);
+        $("networkLive").textContent = limitedCoverage
+          ? `Last live network scan completed with limited coverage. ${payload.findings.length} findings recorded.`
+          : `Last successful live network scan completed. ${payload.findings.length} findings recorded.`;
       }
     } catch (error) {
       $("networkLive").textContent = "Backend unavailable. Start the local backend to run a network scan.";
