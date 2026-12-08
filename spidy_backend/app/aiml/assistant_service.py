@@ -174,6 +174,35 @@ def chat(
     if result.get("llm_success") is not True:
         error = str(result.get("error", ""))
         timeout = "timeout" in error.lower()
+        provider_status = result.get("provider_status")
+        if provider_status == 429:
+            raise AssistantServiceError(
+                429,
+                "gemini_quota_exceeded",
+                "Gemini rate limit or quota was reached. Check the project quota and try again later.",
+                session_id,
+            )
+        if provider_status in (401, 403):
+            raise AssistantServiceError(
+                502,
+                "gemini_auth_failed",
+                "Gemini rejected the configured API key or model access. Check that the key is valid and Gemini API access is enabled for its project.",
+                session_id,
+            )
+        if provider_status == 404:
+            raise AssistantServiceError(
+                502,
+                "gemini_model_unavailable",
+                "The configured Gemini model is unavailable. Check SPIDY_GEMINI_MODEL.",
+                session_id,
+            )
+        if provider_status == 400:
+            raise AssistantServiceError(
+                502,
+                "gemini_request_rejected",
+                "Gemini rejected the generation request. Check the model and its structured-output support.",
+                session_id,
+            )
         raise AssistantServiceError(
             504 if timeout else 502,
             "gemini_timeout" if timeout else "gemini_request_failed",

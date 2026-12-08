@@ -40,6 +40,10 @@ LOGGER = logging.getLogger("spidy.ml_llm_bridge")
 class SpidyBridgeError(RuntimeError):
     """Raised when ML-to-LLM integration cannot safely complete."""
 
+    def __init__(self, message: str, provider_status: int | None = None):
+        super().__init__(message)
+        self.provider_status = provider_status
+
 
 @dataclass(frozen=True)
 class GenerationSettings:
@@ -135,6 +139,8 @@ class SpidyGenerationClient:
     @staticmethod
     def _is_retryable(exc: Exception) -> bool:
         status = getattr(exc, "status_code", None)
+        if not isinstance(status, int):
+            status = getattr(exc, "code", None)
         response = getattr(exc, "response", None)
         if status is None and response is not None:
             status = getattr(response, "status_code", None)
@@ -199,12 +205,15 @@ class SpidyGenerationClient:
                 retryable = self._is_retryable(exc)
                 if not retryable or attempt == attempts - 1:
                     status = getattr(exc, "status_code", None)
+                    if not isinstance(status, int):
+                        status = getattr(exc, "code", None)
                     status_text = f", HTTP {status}" if isinstance(status, int) else ""
                     LOGGER.error("LLM generation failed (%s%s).", type(exc).__name__, status_text)
                     raise SpidyBridgeError(
                         f"Spidy LLM generation failed ({type(exc).__name__}{status_text}). "
                         "Check API quota, model access, provider configuration and network. "
-                        "The API key has not been included in this message."
+                        "The API key has not been included in this message.",
+                        provider_status=status if isinstance(status, int) else None,
                     ) from None
                 delay = self.settings.retry_backoff_seconds * (2 ** attempt)
                 delay += random.uniform(0.0, 0.25)

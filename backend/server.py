@@ -294,6 +294,10 @@ class Handler(BaseHTTPRequestHandler):
                     "auth_enabled": True,
                     "oidc_configured": authenticator.configured,
                     "cloud_discovery": True,
+                    "ai_bridge_configured": (
+                        len(os.getenv("SPIDY_BRIDGE_SECRET", "").strip()) >= 32
+                        and bool(authenticator.issuer)
+                    ),
                 },
             )
         if path == "/auth/login":

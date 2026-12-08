@@ -56,7 +56,7 @@ class SpidyLLMSettings:
                 f"{key_name} is missing. Add it to Colab Secrets or set it as an environment variable."
             )
 
-        default_model = "gemini-2.5-flash" if provider == "gemini" else "gpt-5.5"
+        default_model = "gemini-3.5-flash-lite" if provider == "gemini" else "gpt-5.5"
         model = os.getenv("SPIDY_LLM_MODEL", default_model).strip()
         if not model:
             raise SpidyConfigError("SPIDY_LLM_MODEL cannot be empty.")
@@ -318,7 +318,7 @@ def run_local_config_checks() -> dict[str, Any]:
     """Offline checks for validation behavior; makes no API request."""
     passed = []
     valid = SpidyLLMSettings(
-        provider="gemini", model="gemini-2.5-flash", api_key="LOCAL_DUMMY_KEY_FOR_TESTS",
+        provider="gemini", model="gemini-3.5-flash-lite", api_key="LOCAL_DUMMY_KEY_FOR_TESTS",
     )
     valid.validate()
     passed.append("valid settings accepted")

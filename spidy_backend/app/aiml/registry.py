@@ -61,7 +61,7 @@ class AIMLRegistry:
         self.loaded_at: float | None = None
         self.artifact_hashes: dict[str, str] = {}
         self.artifact_presence: dict[str, bool] = {}
-        model = settings.gemini_model or settings.llm_model or "gemini-2.5-flash"
+        model = settings.gemini_model or settings.llm_model or "gemini-3.5-flash-lite"
         self.llm: dict[str, Any] = {
             "status": "unavailable",
             "provider": "gemini",

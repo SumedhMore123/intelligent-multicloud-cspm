@@ -10,6 +10,7 @@ node_modules/
 *.bak
 Dashboard/code.zip
 .dashboard-logs/
+.dashboard-data/
 
 # Virtual environments
 venv/

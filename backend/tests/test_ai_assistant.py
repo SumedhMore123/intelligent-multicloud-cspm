@@ -13,6 +13,7 @@ from backend import server
 
 class FakeAuthenticator:
     issuer = "https://issuer.example/"
+    configured = True
 
     def session_id_from_cookie(self, cookie):
         return "valid-session" if cookie == "cspm_session=valid" else ""
@@ -129,6 +130,26 @@ def test_chat_proxy_requires_existing_oidc_session(monkeypatch):
         response = request.getresponse()
         assert response.status == 401
         assert json.loads(response.read()) == {"error": "Authentication required"}
+    finally:
+        request.close()
+        http_server.shutdown()
+        http_server.server_close()
+        thread.join(timeout=2)
+
+
+def test_dashboard_health_reports_ai_bridge_configuration(monkeypatch):
+    monkeypatch.setattr(server, "authenticator", FakeAuthenticator())
+    monkeypatch.delenv("SPIDY_BRIDGE_SECRET", raising=False)
+    http_server = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    thread = threading.Thread(target=http_server.serve_forever, daemon=True)
+    thread.start()
+    request = http.client.HTTPConnection("127.0.0.1", http_server.server_port)
+    try:
+        request.request("GET", "/api/health")
+        response = request.getresponse()
+        payload = json.loads(response.read())
+        assert response.status == 200
+        assert payload["ai_bridge_configured"] is False
     finally:
         request.close()
         http_server.shutdown()

@@ -242,10 +242,18 @@ class SpidyRAGLLMBridge:
             )
             parsed = parse_json_response(raw_text)
         except Exception as exc:
+            provider_status = getattr(exc, "provider_status", None)
+            if not isinstance(provider_status, int):
+                provider_status = getattr(exc, "code", None)
+            if not isinstance(provider_status, int):
+                provider_status = getattr(exc, "status_code", None)
+            if not isinstance(provider_status, int):
+                provider_status = None
             return {
                 **base,
                 "llm_called": True,
                 "llm_success": False,
+                "provider_status": provider_status,
                 "error": (
                     f"{type(exc).__name__}: LLM generation or response validation failed. "
                     "Check the provider configuration and notebook logs; credentials are not included."
@@ -313,4 +321,17 @@ class SpidyRAGLLMBridge:
             parsed = parse_json_response(raw_text)
             return {**base, "llm_called": True, "llm_success": True, "assistant_response": parsed}
         except Exception as exc:
-            return {**base, "llm_called": True, "llm_success": False, "error": f"{type(exc).__name__}: LLM generation or response validation failed; credentials are not included."}
+            provider_status = getattr(exc, "provider_status", None)
+            if not isinstance(provider_status, int):
+                provider_status = getattr(exc, "code", None)
+            if not isinstance(provider_status, int):
+                provider_status = getattr(exc, "status_code", None)
+            if not isinstance(provider_status, int):
+                provider_status = None
+            return {
+                **base,
+                "llm_called": True,
+                "llm_success": False,
+                "provider_status": provider_status,
+                "error": f"{type(exc).__name__}: LLM generation or response validation failed; credentials are not included.",
+            }

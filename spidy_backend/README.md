@@ -26,6 +26,17 @@ processes and set `SPIDY_OIDC_ISSUER` to the same issuer used by the dashboard.
 The legacy server can point at a non-local FastAPI address with
 `SPIDY_AIML_API_URL`.
 
+For local development, `start-dashboard.bat` creates a random bridge secret
+under the ignored `.dashboard-data/` directory, initializes a local SQLite
+conversation database when no database is configured, and starts the SPIDY
+API. Install the isolated environment first using the commands above. Set
+`GEMINI_API_KEY` or `SPIDY_GEMINI_API_KEY` in the process environment or the
+root `.env` file to enable generated assistant responses; without it, the API
+returns an explicit configuration error rather than a fabricated answer.
+The default model is `gemini-3.5-flash-lite`, Google's recommended replacement
+for the deprecated `gemini-2.5-flash`; override it with `SPIDY_GEMINI_MODEL` if
+needed.
+
 The authenticated `/api/v1/aiml/status` response reports model-loader and
 per-artifact readiness, knowledge-base/index readiness, prompt-builder
 readiness, and ML/RAG bridge readiness under `components`. Existing status
@@ -44,6 +55,12 @@ Production requires an explicit non-wildcard `SPIDY_CORS_ORIGINS` value and a
 non-default `SPIDY_SECRET_KEY` of at least 32 characters. Do not commit secrets.
 
 ## Run
+
+```powershell
+.\start-dashboard.bat
+```
+
+To run the SPIDY API directly for development:
 
 ```powershell
 .\spidy_backend\.venv\Scripts\python.exe -m spidy_backend.run

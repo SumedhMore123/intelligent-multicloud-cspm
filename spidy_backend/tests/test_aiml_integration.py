@@ -6,6 +6,7 @@ import time
 
 import pytest
 import sklearn
+from google.genai.errors import ClientError
 from fastapi.testclient import TestClient
 from spidy_backend.app.db.base import Base
 from spidy_backend.app.db.models.domain import Role, User
@@ -15,6 +16,11 @@ from spidy_backend.app.core.config import Settings
 from spidy_backend.app.aiml import registry as registry_module
 from spidy_backend.app.aiml.registry import AIMLRegistry
 from spidy_backend.app.aiml.handoff.spidy_prompt_engine import SpidyPromptBuilder
+from spidy_backend.app.aiml.handoff.spidy_ml_llm_bridge import (
+    GenerationSettings,
+    SpidyBridgeError,
+    SpidyGenerationClient,
+)
 from spidy_backend.app.main import create_app
 
 
@@ -323,6 +329,72 @@ def test_provider_timeout_returns_safe_error_without_provider_details():
         assert response.status_code == 504
         assert response.json()["detail"]["code"] == "gemini_timeout"
         assert "provider internals" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("provider_status", "expected_status", "expected_code", "message_fragment"),
+    [
+        (401, 502, "gemini_auth_failed", "API key"),
+        (404, 502, "gemini_model_unavailable", "model is unavailable"),
+        (429, 429, "gemini_quota_exceeded", "quota"),
+    ],
+)
+def test_provider_http_errors_are_reported_without_provider_details(
+    provider_status, expected_status, expected_code, message_fragment
+):
+    app = _assistant_app()
+    with TestClient(app) as client:
+        headers = _assistant_headers(client, app, "provider-error@example.test")
+
+        class FakeBridge:
+            def answer_question(self, **_kwargs):
+                return {"llm_success": False, "provider_status": provider_status}
+
+        app.state.aiml = type("Registry", (), {
+            "rag_available": True,
+            "rag": object(),
+            "rag_bridge": FakeBridge(),
+            "llm_client": object(),
+            "close": lambda self: None,
+        })()
+        response = client.post("/api/v1/aiml/assistant/chat", json={
+            "message": "Define the principle of least privilege.",
+        }, headers=headers)
+        assert response.status_code == expected_status
+        assert response.json()["detail"]["code"] == expected_code
+        assert message_fragment in response.json()["detail"]["message"]
+        assert "credentials" not in response.text
+
+
+def test_gemini_sdk_http_status_is_preserved_without_raw_provider_details(caplog):
+    class FakeModels:
+        def generate_content(self, **_kwargs):
+            raise ClientError(403, {"error": {"message": "provider details must not escape"}})
+
+    class FakeTypes:
+        @staticmethod
+        def GenerateContentConfig(**_kwargs):
+            return object()
+
+    client = object.__new__(SpidyGenerationClient)
+    client.settings = type("Settings", (), {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "max_retries": 0,
+        "temperature": None,
+    })()
+    client.generation = GenerationSettings()
+    client._gemini_types = FakeTypes()
+    client._client = type("Client", (), {"models": FakeModels()})()
+
+    with pytest.raises(SpidyBridgeError) as error:
+        client.generate("system", "user")
+
+    assert error.value.provider_status == 403
+    assert "HTTP 403" in str(error.value)
+    assert "provider details" not in str(error.value)
+    assert "HTTP 403" in caplog.text
+    assert "provider details" not in caplog.text
 
 
 def test_mocked_provider_response_passes_safety_schema():

@@ -466,7 +466,7 @@ class ProviderJSONClient:
     def from_env(cls) -> "ProviderJSONClient":
         provider = os.getenv("SPIDY_LLM_PROVIDER", "gemini").strip().lower()
         if provider == "gemini":
-            model = os.getenv("SPIDY_LLM_MODEL", "gemini-2.5-flash").strip()
+            model = os.getenv("SPIDY_LLM_MODEL", "gemini-3.5-flash-lite").strip()
         elif provider == "openai":
             model = os.getenv("SPIDY_LLM_MODEL", "gpt-4.1-mini").strip()
         else:
