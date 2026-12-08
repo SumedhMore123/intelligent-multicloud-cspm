@@ -42,4 +42,9 @@ describe('SPIDY application foundation', () => {
     renderAt('/login');
     await waitFor(() => expect(screen.getAllByText('Overview').length).toBeGreaterThan(0));
   });
+  it('renders the remediation detail route and its unavailable state', async () => {
+    renderAt('/remediation/finding-123');
+    expect(await screen.findByText('AI Remediation Details')).toBeInTheDocument();
+    expect(screen.getByText('offline')).toBeInTheDocument();
+  });
 });
