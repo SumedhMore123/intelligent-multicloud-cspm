@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from './components/layout';
 import {
   AccountsPage, ApprovalsPage, AuditPage, Dashboard, FindingsPage,
-  IncidentsPage, IntelligencePage, RemediationPage, ResourcesPage,
+  IncidentsPage, IntelligencePage, RemediationDetailPage, RemediationPage, ResourcesPage,
   ScansPage, SettingsPage,
 } from './pages';
 import { useAuth } from './services/auth';
@@ -60,23 +60,22 @@ export default function App() {
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <Login />} />
       <Route path="/register" element={ <Navigate to="/login" replace /> } />
-      <AppLayout>
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/cloud-accounts" element={<AccountsPage />} />
-          <Route path="/findings" element={<FindingsPage />} />
-          <Route path="/resources" element={<ResourcesPage />} />
-          <Route path="/scans" element={<ScansPage />} />
-          <Route path="/incidents" element={<IncidentsPage />} />
-          <Route path="/ai-intelligence" element={<IntelligencePage />} />
-          <Route path="/remediation" element={<RemediationPage />} />
-          <Route path="/approvals" element={<ApprovalsPage />} />
-          <Route path="/audit-logs" element={<AuditPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </AppLayout>
+      <Route element={<AppLayout />}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/cloud-accounts" element={<AccountsPage />} />
+        <Route path="/findings" element={<FindingsPage />} />
+        <Route path="/resources" element={<ResourcesPage />} />
+        <Route path="/scans" element={<ScansPage />} />
+        <Route path="/incidents" element={<IncidentsPage />} />
+        <Route path="/ai-intelligence" element={<IntelligencePage />} />
+        <Route path="/remediation" element={<RemediationPage />} />
+        <Route path="/remediation/:findingId" element={<RemediationDetailPage />} />
+        <Route path="/approvals" element={<ApprovalsPage />} />
+        <Route path="/audit-logs" element={<AuditPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }

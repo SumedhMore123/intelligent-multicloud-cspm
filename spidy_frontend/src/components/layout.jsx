@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../services/auth';
 
 const items = [
@@ -9,7 +9,7 @@ const items = [
   ['/approvals', 'Approvals'], ['/audit-logs', 'Audit Logs'], ['/settings', 'Settings'],
 ];
 
-export function AppLayout({ children }) {
+export function AppLayout() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const { user, logout } = useAuth();
@@ -33,7 +33,7 @@ export function AppLayout({ children }) {
           <div><span className="eyebrow">SPIDY PLATFORM</span><h1>{items.find((x) => x[0] === location.pathname)?.[1] || 'SPIDY'}</h1></div>
           <div className="header-actions"><button className="profile" aria-label="Logout" onClick={logout}>Logout</button></div>
         </header>
-        {children}
+        <Outlet />
       </main>
     </div>
   );
