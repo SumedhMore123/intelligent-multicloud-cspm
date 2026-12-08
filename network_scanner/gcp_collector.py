@@ -42,6 +42,52 @@ def _last(value):
     return str(value or "").rstrip("/").split("/")[-1]
 
 
+def _network_key(value):
+    parts = [part for part in str(value or "").lower().rstrip("/").split("/") if part]
+    try:
+        project_index = parts.index("projects")
+        project = parts[project_index + 1]
+        networks_index = parts.index("networks", project_index + 2)
+        return project, parts[networks_index + 1]
+    except (ValueError, IndexError):
+        return None
+
+
+def _network_matches(left, right):
+    left_value = str(left or "").rstrip("/").lower()
+    right_value = str(right or "").rstrip("/").lower()
+    if not left_value or not right_value:
+        return False
+    left_key = _network_key(left)
+    right_key = _network_key(right)
+    return left_key == right_key if left_key and right_key else (
+        left_value == right_value
+    )
+
+
+def _service_account_key(value):
+    return str(value or "").lower().rstrip("/").rsplit("/", 1)[-1]
+
+
+def _is_organization_target(target, organization_id):
+    parts = [
+        part for part in str(target or "").lower().rstrip("/").split("/") if part
+    ]
+    return len(parts) >= 2 and parts[-2:] == [
+        "organizations", str(organization_id).lower()
+    ]
+
+
+def _is_folder_target(target):
+    parts = [part for part in str(target or "").lower().rstrip("/").split("/") if part]
+    return len(parts) >= 2 and parts[-2] == "folders"
+
+
+def _add_coverage_error(inventory, message):
+    if message not in inventory.coverage_errors:
+        inventory.coverage_errors.append(message)
+
+
 def _port_ranges(rule):
     ports = _get(rule, "ports", None)
     if not ports:
@@ -212,8 +258,10 @@ def collect_gcp_inventory(project, clients=None, organization_id=None):
 
     for address in addresses:
         address_status = _get(address, "status", "")
+        address_type = str(_get(address, "address_type", "") or "").upper()
         inventory.resources.append(NetworkResource(
-            "public_ip", "GCP", _get(address, "self_link", "") or _get(address, "name", ""),
+            "public_ip" if address_type == "EXTERNAL" else "ip_address",
+            "GCP", _get(address, "self_link", "") or _get(address, "name", ""),
             _last(_get(address, "region", "")),
             associated_ips=[_get(address, "address")] if _get(address, "address") else [],
             attributes={
@@ -221,6 +269,7 @@ def collect_gcp_inventory(project, clients=None, organization_id=None):
                 "status": address_status,
                 "users": _get(address, "users", []),
                 "attached": address_status == "IN_USE",
+                "allocation_type": address_type,
             },
         ))
 
@@ -266,74 +315,134 @@ def collect_gcp_inventory(project, clients=None, organization_id=None):
     for instance in instances:
         instance_id = _get(instance, "self_link", "") or _get(instance, "name", "")
         network_interfaces = _get(instance, "network_interfaces", []) or []
-        network_urls = set()
-        subnet_urls = set()
-        public_ips = set()
-        for interface in network_interfaces:
-            network_urls.add(_get(interface, "network", ""))
-            subnet_url = _get(interface, "subnetwork", "")
-            if subnet_url:
-                subnet_urls.add(subnet_url)
-            for access_config in _get(interface, "access_configs", []) or []:
-                nat_ip = _get(access_config, "nat_i_p") or _get(access_config, "nat_ip")
-                if nat_ip:
-                    public_ips.add(nat_ip)
-        network_url = next(iter(network_urls), "")
-        subnet_url = next(iter(subnet_urls), "")
         tags = list(_get(_get(instance, "tags"), "items", []) or [])
         service_accounts = [
             _get(account, "email") for account in _get(instance, "service_accounts", []) or []
             if _get(account, "email")
         ]
-        applicable_firewalls = []
-        for firewall in firewalls:
-            if _get(firewall, "network", "") != network_url:
-                continue
-            target_tags = set(_get(firewall, "target_tags", []) or [])
-            target_accounts = set(_get(firewall, "target_service_accounts", []) or [])
-            if (
-                not target_tags and not target_accounts
-                or target_tags.intersection(tags)
-                or target_accounts.intersection(service_accounts)
-            ):
-                applicable_firewalls.append(
-                    _get(firewall, "self_link", "") or _get(firewall, "name", "")
-                )
-        subnet_resource = next(
-            (item for item in inventory.resources
-             if item.resource_type == "subnet" and item.resource_id == subnet_url),
-            None,
+        interface_paths = []
+        public_ips = set()
+        applicable_firewalls = set()
+        network_cidrs = set()
+        for interface in network_interfaces:
+            network_url = _get(interface, "network", "")
+            subnet_url = _get(interface, "subnetwork", "")
+            interface_ips = set()
+            for access_config in _get(interface, "access_configs", []) or []:
+                nat_ip = _get(access_config, "nat_i_p") or _get(access_config, "nat_ip")
+                if nat_ip:
+                    interface_ips.add(nat_ip)
+                    public_ips.add(nat_ip)
+            interface_firewalls = set()
+            for firewall in firewalls:
+                if not _network_matches(_get(firewall, "network", ""), network_url):
+                    continue
+                target_tags = set(_get(firewall, "target_tags", []) or [])
+                target_accounts = {
+                    _service_account_key(account)
+                    for account in _get(firewall, "target_service_accounts", []) or []
+                }
+                if (
+                    not target_tags and not target_accounts
+                    or target_tags.intersection(tags)
+                    or target_accounts.intersection(
+                        _service_account_key(account) for account in service_accounts
+                    )
+                ):
+                    firewall_id = (
+                        _get(firewall, "self_link", "")
+                        or _get(firewall, "name", "")
+                    )
+                    interface_firewalls.add(firewall_id)
+                    applicable_firewalls.add(firewall_id)
+            subnet_resource = next(
+                (item for item in inventory.resources
+                 if item.resource_type == "subnet"
+                 and item.resource_id == subnet_url),
+                None,
+            )
+            network_resource = next(
+                (item for item in inventory.resources
+                 if item.resource_type == "network"
+                 and item.resource_id == network_url),
+                None,
+            )
+            interface_cidrs = (
+                network_resource.attributes.get("network_cidrs", [])
+                if network_resource else []
+            )
+            network_cidrs.update(interface_cidrs)
+            interface_paths.append({
+                "network_interface_id": _get(interface, "name")
+                or f"{_last(instance_id)}:{_last(network_url)}",
+                "network_id": network_url,
+                "subnet_id": subnet_url,
+                "associated_ips": sorted(interface_ips),
+                "security_rule_ids": sorted(interface_firewalls),
+                "firewall_ids": sorted(interface_firewalls),
+                "required_firewall_layers": (
+                    {"gcp_firewall": sorted(interface_firewalls)}
+                    if interface_firewalls else {}
+                ),
+                "internet_route": bool(
+                    subnet_resource
+                    and subnet_resource.attributes.get("internet_route")
+                ),
+                "internet_route_path": (
+                    subnet_resource.attributes.get("internet_route_path", [])
+                    if subnet_resource else []
+                ),
+                "network_cidrs": interface_cidrs,
+            })
+        network_url = next(
+            (path["network_id"] for path in interface_paths if path["network_id"]),
+            "",
         )
-        network_resource = next(
-            (item for item in inventory.resources
-             if item.resource_type == "network" and item.resource_id == network_url),
-            None,
+        subnet_url = next(
+            (path["subnet_id"] for path in interface_paths if path["subnet_id"]),
+            "",
         )
+        first_path = interface_paths[0] if interface_paths else {}
         ips = sorted(public_ips)
         inventory.resources.append(NetworkResource(
             "compute_instance", "GCP", instance_id,
             _last(_get(instance, "zone", "")),
             network_id=network_url, subnet_id=subnet_url,
-            associated_ips=ips, security_rule_ids=applicable_firewalls,
+            associated_ips=ips, security_rule_ids=sorted(applicable_firewalls),
             attributes={
                 "name": _get(instance, "name"),
                 "state": _get(instance, "status"),
                 "tags": tags,
                 "service_accounts": service_accounts,
-                "firewall_ids": applicable_firewalls,
+                "firewall_ids": sorted(applicable_firewalls),
                 "required_firewall_layers": {
-                    "gcp_firewall": applicable_firewalls,
+                    "gcp_firewall": sorted(applicable_firewalls),
                 } if applicable_firewalls else {},
-                "internet_route": bool(subnet_resource and subnet_resource.attributes.get("internet_route")),
-                "internet_route_path": subnet_resource.attributes.get("internet_route_path", []) if subnet_resource else [],
-                "network_cidrs": network_resource.attributes.get("network_cidrs", []) if network_resource else [],
+                "internet_route": first_path.get("internet_route", False),
+                "internet_route_path": first_path.get("internet_route_path", []),
+                "network_cidrs": sorted(network_cidrs),
+                "network_interfaces": interface_paths,
             },
         ))
+    instance_targets_by_firewall = {}
+    for instance_resource in inventory.resources:
+        if instance_resource.resource_type != "compute_instance":
+            continue
+        for interface in instance_resource.attributes.get("network_interfaces", []):
+            for firewall_id in interface.get("firewall_ids", []):
+                instance_targets_by_firewall.setdefault(firewall_id, set()).add(
+                    instance_resource.resource_id
+                )
+    for rule in inventory.rules:
+        if rule.raw.get("network_id") and rule.firewall_id in instance_targets_by_firewall:
+            rule.applies_to = sorted(
+                instance_targets_by_firewall[rule.firewall_id]
+            )
 
     if organization_id:
         policy_client = clients.get("firewall_policies")
         if policy_client is None:
-            inventory.coverage_errors.append(
+            _add_coverage_error(inventory,
                 "GCP hierarchical firewall policies were not scanned: "
                 "FirewallPoliciesClient is unavailable."
             )
@@ -343,10 +452,20 @@ def collect_gcp_inventory(project, clients=None, organization_id=None):
                     request={"parent_id": f"organizations/{organization_id}"}
                 ))
             except Exception as error:
-                inventory.coverage_errors.append(
+                _add_coverage_error(inventory,
                     f"GCP hierarchical firewall policies: {error}"
                 )
             else:
+                _add_coverage_error(
+                    inventory,
+                    "Folder-level GCP hierarchical firewall policies and project "
+                    "ancestry were not collected; only organization-level policy "
+                    "associations can be evaluated.",
+                )
+                compute_resources = [
+                    resource for resource in inventory.resources
+                    if resource.resource_type == "compute_instance"
+                ]
                 for policy in policies:
                     policy_id = _get(policy, "self_link", "") or _get(policy, "name", "")
                     associations = _get(policy, "associations", []) or []
@@ -361,52 +480,237 @@ def collect_gcp_inventory(project, clients=None, organization_id=None):
                             ],
                         },
                     ))
+                    organization_associations = []
                     for association in associations:
-                        network_url = _get(association, "attachment_target", "")
-                        affected = [
-                            resource for resource in inventory.resources
-                            if resource.resource_type == "compute_instance"
-                            and resource.network_id == network_url
+                        attachment_target = _get(
+                            association, "attachment_target", ""
+                        )
+                        if _is_organization_target(
+                            attachment_target, organization_id
+                        ):
+                            organization_associations.append(association)
+                        elif _is_folder_target(attachment_target):
+                            _add_coverage_error(
+                                inventory,
+                                "A GCP hierarchical firewall policy is attached to "
+                                f"{attachment_target}; project ancestry is unknown, "
+                                "so the policy was not associated with compute "
+                                "instances.",
+                            )
+                    if not organization_associations:
+                        continue
+
+                    scoped_interfaces = [
+                        (resource, interface)
+                        for resource in compute_resources
+                        for interface in resource.attributes.get(
+                            "network_interfaces", []
+                        )
+                    ]
+                    for association in organization_associations:
+                        for resource, interface in scoped_interfaces:
+                            layers = resource.attributes.setdefault(
+                                "required_firewall_layers", {}
+                            )
+                            hierarchy_ids = layers.setdefault(
+                                "gcp_hierarchical_firewall", []
+                            )
+                            if policy_id not in hierarchy_ids:
+                                hierarchy_ids.append(policy_id)
+                            interface_layers = interface.setdefault(
+                                "required_firewall_layers", {}
+                            )
+                            interface_hierarchy_ids = interface_layers.setdefault(
+                                "gcp_hierarchical_firewall", []
+                            )
+                            if policy_id not in interface_hierarchy_ids:
+                                interface_hierarchy_ids.append(policy_id)
+                            interface["firewall_ids"] = sorted(
+                                set(interface.get("firewall_ids", []))
+                                | {policy_id}
+                            )
+                            interface["security_rule_ids"] = sorted(
+                                set(interface.get("security_rule_ids", []))
+                                | {policy_id}
+                            )
+
+                    for policy_rule in _get(policy, "rules", []) or []:
+                        if _get(policy_rule, "disabled", False):
+                            continue
+                        target_resources = [
+                            str(_get(target, "name", target))
+                            for target in (
+                                _get(policy_rule, "target_resources", []) or []
+                            )
                         ]
-                        for rule in _get(policy, "rules", []) or []:
-                            if _get(rule, "disabled", False):
-                                continue
-                            matcher = _get(rule, "match", {}) or {}
-                            sources = list(_get(matcher, "src_ip_ranges", []) or [])
-                            destinations = list(_get(matcher, "dest_ip_ranges", []) or [])
-                            layer4 = _get(matcher, "layer4_configs", []) or []
-                            if not layer4:
-                                layer4 = [{"ip_protocol": "*", "ports": []}]
-                            for config in layer4:
-                                for start, end in _port_ranges(config):
-                                    rule_id = (
-                                        f"{policy_id}:{_get(rule, 'priority', 0)}:"
-                                        f"{_get(rule, 'rule_name', '')}"
+                        target_accounts = [
+                            _service_account_key(account)
+                            for account in (
+                                _get(policy_rule, "target_service_accounts", []) or []
+                            )
+                        ]
+                        unresolved_targets = [
+                            target for target in target_resources
+                            if _network_key(target) is None
+                        ]
+                        if unresolved_targets:
+                            _add_coverage_error(
+                                inventory,
+                                f"GCP hierarchical firewall policy {policy_id} "
+                                "contains targetResources that could not be matched "
+                                "to VPC networks.",
+                            )
+                            for resource, interface in scoped_interfaces:
+                                accounts = {
+                                    _service_account_key(account)
+                                    for account in resource.attributes.get(
+                                        "service_accounts", []
                                     )
-                                    inventory.rules.append(SecurityRule(
-                                        rule_id=rule_id,
-                                        firewall_id=policy_id,
-                                        direction=str(_get(rule, "direction", "INGRESS")).lower(),
-                                        action=str(_get(rule, "action", "deny")).lower(),
-                                        source_cidrs=sources,
-                                        destination_cidrs=destinations,
-                                        protocol=str(_get(config, "ip_protocol", "*")).lower(),
-                                        from_port=start,
-                                        to_port=end,
-                                        priority=_get(rule, "priority"),
-                                        applies_to=[resource.resource_id for resource in affected],
-                                        ordered=True,
-                                        raw={
-                                            "network_id": network_url,
-                                            "policy_id": policy_id,
-                                            "association_priority": _get(association, "priority"),
-                                        },
-                                    ))
-                        for resource in affected:
-                            layers = resource.attributes.setdefault("required_firewall_layers", {})
-                            layers.setdefault("gcp_hierarchical_firewall", []).append(policy_id)
+                                }
+                                if not target_accounts or accounts.intersection(
+                                    target_accounts
+                                ):
+                                    interface["network_analysis_incomplete"] = True
+                            continue
+                        target_secure_tags = (
+                            _get(policy_rule, "target_secure_tags", []) or []
+                        )
+                        target_type = str(
+                            _get(policy_rule, "target_type", "") or ""
+                        ).upper()
+                        matcher = _get(policy_rule, "match", {}) or {}
+                        matcher_data = (
+                            matcher if isinstance(matcher, dict)
+                            else matcher.to_dict() if hasattr(matcher, "to_dict")
+                            else {}
+                        )
+                        supported_match_fields = {
+                            "src_ip_ranges", "dest_ip_ranges", "layer4_configs",
+                        }
+                        unsupported_match_fields = [
+                            key for key, value in matcher_data.items()
+                            if key not in supported_match_fields
+                            and value not in (None, "", [], False)
+                        ]
+                        candidates = []
+                        for resource, interface in scoped_interfaces:
+                            if target_resources and not any(
+                                _network_matches(interface.get("network_id"), target)
+                                for target in target_resources
+                            ):
+                                continue
+                            accounts = {
+                                _service_account_key(account)
+                                for account in resource.attributes.get(
+                                    "service_accounts", []
+                                )
+                            }
+                            if target_accounts and not accounts.intersection(
+                                target_accounts
+                            ):
+                                continue
+                            candidates.append((resource, interface))
+
+                        if target_type and target_type not in {"INSTANCE", "INSTANCES"}:
+                            _add_coverage_error(
+                                inventory,
+                                f"GCP hierarchical firewall policy {policy_id} "
+                                f"uses unsupported target type {target_type}.",
+                            )
+                            for _resource, interface in candidates:
+                                interface["network_analysis_incomplete"] = True
+                            continue
+                        if target_secure_tags:
+                            _add_coverage_error(
+                                inventory,
+                                f"GCP hierarchical firewall policy {policy_id} "
+                                "uses secure-tag targets that this collector cannot "
+                                "resolve.",
+                            )
+                            for _resource, interface in candidates:
+                                interface["network_analysis_incomplete"] = True
+                            continue
+                        if unsupported_match_fields:
+                            _add_coverage_error(
+                                inventory,
+                                f"GCP hierarchical firewall policy {policy_id} "
+                                "uses unsupported match fields: "
+                                f"{', '.join(sorted(unsupported_match_fields))}.",
+                            )
+                            for _resource, interface in candidates:
+                                interface["network_analysis_incomplete"] = True
+                            continue
+
+                        action = str(
+                            _get(policy_rule, "action", "deny")
+                        ).lower()
+                        if action not in {"allow", "deny", "goto_next"}:
+                            _add_coverage_error(
+                                inventory,
+                                f"GCP hierarchical firewall policy {policy_id} "
+                                f"uses unsupported action {action}.",
+                            )
+                            for _resource, interface in candidates:
+                                interface["network_analysis_incomplete"] = True
+                            continue
+
+                        matcher = _get(policy_rule, "match", {}) or {}
+                        sources = list(
+                            _get(matcher, "src_ip_ranges", []) or []
+                        )
+                        destinations = list(
+                            _get(matcher, "dest_ip_ranges", []) or []
+                        )
+                        layer4 = _get(matcher, "layer4_configs", []) or []
+                        if not layer4:
+                            layer4 = [{"ip_protocol": "*", "ports": []}]
+                        matched_resources = sorted({
+                            resource.resource_id for resource, _interface in candidates
+                        })
+                        matched_networks = sorted({
+                            interface.get("network_id", "")
+                            for _resource, interface in candidates
+                            if interface.get("network_id")
+                        }) if target_resources else []
+                        for config in layer4:
+                            for start, end in _port_ranges(config):
+                                rule_id = (
+                                    f"{policy_id}:{_get(policy_rule, 'priority', 0)}:"
+                                    f"{_get(policy_rule, 'rule_name', '')}"
+                                )
+                                inventory.rules.append(SecurityRule(
+                                    rule_id=rule_id,
+                                    firewall_id=policy_id,
+                                    direction=str(
+                                        _get(policy_rule, "direction", "INGRESS")
+                                    ).lower(),
+                                    action=action,
+                                    source_cidrs=sources,
+                                    destination_cidrs=destinations,
+                                    protocol=str(
+                                        _get(config, "ip_protocol", "*")
+                                    ).lower(),
+                                    from_port=start,
+                                    to_port=end,
+                                    priority=_get(policy_rule, "priority"),
+                                    applies_to=matched_resources,
+                                    ordered=True,
+                                    raw={
+                                        "policy_id": policy_id,
+                                        "association_targets": [
+                                            _get(item, "attachment_target", "")
+                                            for item in organization_associations
+                                        ],
+                                        "target_networks": matched_networks,
+                                        "target_service_accounts": target_accounts,
+                                        "association_priority": [
+                                            _get(item, "priority")
+                                            for item in organization_associations
+                                        ],
+                                    },
+                                ))
     else:
-        inventory.coverage_errors.append(
+        _add_coverage_error(inventory,
             "GCP organization-level hierarchical firewall policies were not scanned; "
             "provide organization_id to include them."
         )

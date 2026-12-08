@@ -87,6 +87,11 @@ def _protocol(value):
     return "*" if text in {"*", "ah", "esp"} else text
 
 
+def _protocols(value):
+    values = value if isinstance(value, list) else [value]
+    return tuple(sorted({_protocol(item) for item in values})) or ("*",)
+
+
 def _port_range(value):
     if value in (None, "*", "Any"):
         return 0, 65535
@@ -302,11 +307,24 @@ def collect_azure_inventory(subscription_id, clients=None):
             for collection in _get(group, "rule_collections", []) or []:
                 collection_action = _enum_text(_get(collection, "action", "Deny"), "Deny")
                 collection_priority = _get(collection, "priority", _get(group, "priority"))
+                if collection_action.lower() == "dnat":
+                    inventory.coverage_errors.append(
+                        f"Azure Firewall Policy DNAT rules for {policy_id} are not "
+                        "included in network exposure analysis."
+                    )
+                    continue
                 for rule in _get(collection, "rules", []) or []:
                     if not (
                         _get(rule, "destination_ports")
                         or _get(rule, "ip_protocols")
                     ):
+                        if any(_get(rule, key) for key in (
+                            "target_fqdns", "target_urls", "fqdn_tags", "web_categories",
+                        )):
+                            inventory.coverage_errors.append(
+                                f"Azure Firewall Policy application rules for {policy_id} "
+                                "are not included in network exposure analysis."
+                            )
                         continue
                     sources = _source_cidrs(
                         _as_list(_get(rule, "source_addresses")), []
@@ -320,26 +338,27 @@ def collect_azure_inventory(subscription_id, clients=None):
                     )
                     group_priority = _get(group, "priority", 0) or 0
                     rule_priority = _get(collection, "priority", 0) or 0
-                    for low, high in _range_values(_get(rule, "destination_ports")):
-                        inventory.rules.append(SecurityRule(
-                            rule_id=str(_get(rule, "name", "")),
-                            firewall_id=policy_rule_firewall_id,
-                            direction=direction,
-                            action=collection_action.lower(),
-                            source_cidrs=sources,
-                            destination_cidrs=destinations,
-                            protocol=_protocol(_get(rule, "ip_protocols", "*")),
-                            from_port=low,
-                            to_port=high,
-                            priority=group_priority * 100000 + (collection_priority or rule_priority),
-                            applies_to=attached_firewalls,
-                            ordered=True,
-                            raw={
-                                "policy_id": policy_id,
-                                "collection": _get(collection, "name"),
-                                "firewall_ids": attached_firewalls,
-                            },
-                        ))
+                    for protocol in _protocols(_get(rule, "ip_protocols", "*")):
+                        for low, high in _range_values(_get(rule, "destination_ports")):
+                            inventory.rules.append(SecurityRule(
+                                rule_id=str(_get(rule, "name", "")),
+                                firewall_id=policy_rule_firewall_id,
+                                direction=direction,
+                                action=collection_action.lower(),
+                                source_cidrs=sources,
+                                destination_cidrs=destinations,
+                                protocol=protocol,
+                                from_port=low,
+                                to_port=high,
+                                priority=group_priority * 100000 + (collection_priority or rule_priority),
+                                applies_to=attached_firewalls,
+                                ordered=True,
+                                raw={
+                                    "policy_id": policy_id,
+                                    "collection": _get(collection, "name"),
+                                    "firewall_ids": attached_firewalls,
+                                },
+                            ))
 
     # The route table resources are included so the topology is visible even
     # when no subnet currently references a custom table.
@@ -399,6 +418,10 @@ def collect_azure_inventory(subscription_id, clients=None):
                 "name": _get(nic, "name"),
                 "nsg_id": _get(nsg_ref, "id"),
                 "vm_ids": nic_to_vms.get(nic_id, []),
+                "attached": bool(
+                    nic_to_vms.get(nic_id) or _get(nic, "virtual_machine")
+                ),
+                "ip_configuration_count": len(ip_configs),
             },
         ))
 
@@ -410,19 +433,86 @@ def collect_azure_inventory(subscription_id, clients=None):
         attached_nsgs = set()
         nic_nsgs = set()
         ips = []
+        interface_paths = []
         for nic in nic_items:
+            nic_id = str(_get(nic, "id", "")).lower()
             nsg_ref = _get(nic, "network_security_group")
+            interface_nsgs = set()
             if _get(nsg_ref, "id"):
-                nic_nsgs.add(str(_get(nsg_ref, "id")).lower())
+                nsg_id = str(_get(nsg_ref, "id")).lower()
+                nic_nsgs.add(nsg_id)
+                interface_nsgs.add(nsg_id)
+            interface_ips = []
+            interface_subnets = []
             for config in _get(nic, "ip_configurations", []) or []:
                 subnet_ref = _get(config, "subnet")
                 subnet_id = _get(subnet_ref, "id")
                 if subnet_id:
                     subnet_ids.append(subnet_id)
+                    interface_subnets.append(subnet_id)
                 public_ref = _get(config, "public_ip_address")
                 public_ip = public_ip_by_id.get(str(_get(public_ref, "id", "")).lower())
                 if public_ip:
                     ips.append(public_ip)
+                    interface_ips.append(public_ip)
+            interface_subnet_id = interface_subnets[0] if interface_subnets else ""
+            interface_subnet = subnet_by_id.get(
+                str(interface_subnet_id).lower(), {}
+            )
+            interface_subnet_nsg = _get(
+                interface_subnet, "network_security_group"
+            )
+            interface_subnet_nsg_id = str(
+                _get(interface_subnet_nsg, "id", "")
+            ).lower()
+            interface_layers = {}
+            if interface_subnet_nsg_id:
+                attached_nsgs.add(interface_subnet_nsg_id)
+                interface_layers["azure_subnet_nsg"] = [interface_subnet_nsg_id]
+            if interface_nsgs:
+                interface_layers["azure_nic_nsg"] = sorted(interface_nsgs)
+            interface_subnet_resource = next(
+                (
+                    item for item in inventory.resources
+                    if item.resource_type == "subnet"
+                    and item.resource_id.lower() == str(interface_subnet_id).lower()
+                ),
+                None,
+            )
+            interface_paths.append({
+                "network_interface_id": nic_id,
+                "network_id": (
+                    interface_subnet_resource.network_id
+                    if interface_subnet_resource else ""
+                ),
+                "subnet_id": interface_subnet_id,
+                "associated_ips": sorted(set(interface_ips)),
+                "security_rule_ids": sorted(
+                    interface_nsgs | (
+                        {interface_subnet_nsg_id}
+                        if interface_subnet_nsg_id else set()
+                    )
+                ),
+                "network_cidrs": (
+                    interface_subnet_resource.attributes.get("network_cidrs_vnet", [])
+                    if interface_subnet_resource else []
+                ),
+                "internet_route": bool(
+                    interface_subnet_resource
+                    and interface_subnet_resource.attributes.get("internet_route")
+                ),
+                "internet_route_path": (
+                    interface_subnet_resource.attributes.get("internet_route_path", [])
+                    if interface_subnet_resource else []
+                ),
+                "required_firewall_layers": interface_layers,
+                "firewall_ids": sorted(
+                    interface_nsgs | (
+                        {interface_subnet_nsg_id}
+                        if interface_subnet_nsg_id else set()
+                    )
+                ),
+            })
         subnet_id = subnet_ids[0] if subnet_ids else ""
         subnet = subnet_by_id.get(str(subnet_id).lower(), {})
         subnet_nsg = _get(subnet, "network_security_group")
@@ -459,6 +549,7 @@ def collect_azure_inventory(subscription_id, clients=None):
                 "internet_route_path": subnet_resource.attributes.get("internet_route_path", []) if subnet_resource else [],
                 "firewall_ids": sorted(attached_nsgs),
                 "required_firewall_layers": required_firewall_layers,
+                "network_interfaces": interface_paths,
             },
         ))
 
@@ -481,31 +572,43 @@ def collect_azure_inventory(subscription_id, clients=None):
             if subnet.resource_type == "subnet" and subnet.resource_id == item.subnet_id
             for cidr in subnet.attributes.get("network_cidrs_vnet", [])
         })
-        for rule in list(_get(nsg, "default_security_rules", []) or []) + list(_get(nsg, "security_rules", []) or []):
-            sources = _as_list(
-                _get(rule, "source_address_prefixes")
-                or _get(rule, "source_address_prefix")
-            )
-            for low, high in _port_ranges(rule):
-                inventory.rules.append(SecurityRule(
-                    rule_id=str(_get(rule, "id", _get(rule, "name", ""))),
-                    firewall_id=nsg_id,
-                    direction=_enum_text(_get(rule, "direction", "Inbound"), "Inbound").lower(),
-                    action=_enum_text(_get(rule, "access", "Deny"), "Deny").lower(),
-                    source_cidrs=_source_cidrs(sources, network_cidrs),
-                    protocol=_protocol(_get(rule, "protocol", "*")),
-                    from_port=low,
-                    to_port=high,
-                    priority=_get(rule, "priority"),
-                    applies_to=affected,
-                    ordered=True,
-                    raw={
-                        "source_prefixes": sources,
-                        "destination_address_prefix": _get(rule, "destination_address_prefix"),
-                        "network_id": _get(_get(rule, "network_security_group", {}), "id"),
-                        "default_rule": str(_get(rule, "name", "")).startswith("Default"),
-                    },
-                ))
+        for rule_group, is_default in (
+            (_get(nsg, "default_security_rules", []) or [], True),
+            (_get(nsg, "security_rules", []) or [], False),
+        ):
+            for rule in rule_group:
+                source_prefixes = _as_list(
+                    _get(rule, "source_address_prefixes")
+                    or _get(rule, "source_address_prefix")
+                )
+                destination_prefixes = _as_list(
+                    _get(rule, "destination_address_prefixes")
+                    or _get(rule, "destination_address_prefix")
+                )
+                direction = _enum_text(
+                    _get(rule, "direction", "Inbound"), "Inbound"
+                ).lower()
+                for low, high in _port_ranges(rule):
+                    inventory.rules.append(SecurityRule(
+                        rule_id=str(_get(rule, "id", _get(rule, "name", ""))),
+                        firewall_id=nsg_id,
+                        direction=direction,
+                        action=_enum_text(_get(rule, "access", "Deny"), "Deny").lower(),
+                        source_cidrs=_source_cidrs(source_prefixes, network_cidrs),
+                        destination_cidrs=_source_cidrs(destination_prefixes, network_cidrs),
+                        protocol=_protocol(_get(rule, "protocol", "*")),
+                        from_port=low,
+                        to_port=high,
+                        priority=_get(rule, "priority"),
+                        applies_to=affected,
+                        ordered=True,
+                        raw={
+                            "source_prefixes": source_prefixes,
+                            "destination_prefixes": destination_prefixes,
+                            "network_id": _get(_get(rule, "network_security_group", {}), "id"),
+                            "default_rule": is_default,
+                        },
+                    ))
 
     for firewall in firewalls:
         firewall_id = _get(firewall, "id", "")
@@ -536,23 +639,38 @@ def collect_azure_inventory(subscription_id, clients=None):
             action = _enum_text(_get(properties, "action", "Allow"), "Allow")
             priority = _get(properties, "priority")
             for rule in _get(properties, "rules", []) or []:
-                for low, high in _range_values(_get(rule, "destination_ports")):
-                    inventory.rules.append(SecurityRule(
-                        rule_id=str(_get(rule, "name", "")),
-                        firewall_id=firewall_id,
-                        direction="ingress",
-                        action=action.lower(),
-                        source_cidrs=_source_cidrs(
-                            _as_list(_get(rule, "source_addresses")), []
-                        ),
-                        destination_cidrs=[str(item) for item in _as_list(_get(rule, "destination_addresses"))],
-                        protocol=_protocol(_get(rule, "protocols", "*")),
-                        from_port=low,
-                        to_port=high,
-                        priority=priority,
-                        ordered=True,
-                        raw={"collection": _get(collection, "name")},
-                    ))
+                source_prefixes = _as_list(_get(rule, "source_addresses"))
+                destination_prefixes = _as_list(_get(rule, "destination_addresses"))
+                direction = (
+                    "ingress" if any(_is_external_address(value) for value in source_prefixes)
+                    else "egress"
+                )
+                for protocol in _protocols(_get(rule, "protocols", "*")):
+                    for low, high in _range_values(_get(rule, "destination_ports")):
+                        inventory.rules.append(SecurityRule(
+                            rule_id=str(_get(rule, "name", "")),
+                            firewall_id=firewall_id,
+                            direction=direction,
+                            action=action.lower(),
+                            source_cidrs=_source_cidrs(source_prefixes, []),
+                            destination_cidrs=_source_cidrs(destination_prefixes, []),
+                            protocol=protocol,
+                            from_port=low,
+                            to_port=high,
+                            priority=priority,
+                            ordered=True,
+                            raw={"collection": _get(collection, "name")},
+                        ))
+        if _get(firewall, "nat_rule_collections", []):
+            inventory.coverage_errors.append(
+                f"Azure Firewall DNAT rules for {firewall_id} are not included "
+                "in network exposure analysis."
+            )
+        if _get(firewall, "application_rule_collections", []):
+            inventory.coverage_errors.append(
+                f"Azure Firewall application rules for {firewall_id} are not "
+                "included in network exposure analysis."
+            )
 
     for resource_type, resources in (
         ("load_balancer", load_balancers),
@@ -583,13 +701,25 @@ def collect_azure_inventory(subscription_id, clients=None):
             if not ips or resource_type == "vpn_gateway":
                 continue
             if resource_type == "load_balancer":
-                listeners = _get(resource, "load_balancing_rules", []) or []
-                for listener in listeners:
+                listeners = [
+                    (listener, "load_balancing_rule")
+                    for listener in _get(resource, "load_balancing_rules", []) or []
+                ] + [
+                    (listener, "inbound_nat_rule")
+                    for listener in _get(resource, "inbound_nat_rules", []) or []
+                ]
+                inventory.resources[-1].attributes["listeners_collected"] = True
+                inventory.resources[-1].attributes["listeners"] = []
+                for listener, listener_type in listeners:
                     port = _get(listener, "frontend_port")
                     try:
                         start = end = int(port)
                     except (TypeError, ValueError):
                         start, end = 0, 65535
+                    inventory.resources[-1].attributes["listeners"].append({
+                        "from_port": start,
+                        "to_port": end,
+                    })
                     inventory.rules.append(SecurityRule(
                         rule_id=str(_get(listener, "id", _get(listener, "name", ""))),
                         firewall_id=resource_id,
@@ -600,9 +730,14 @@ def collect_azure_inventory(subscription_id, clients=None):
                         from_port=start,
                         to_port=end,
                         applies_to=[resource_id],
-                        raw={"backend_port": _get(listener, "backend_port"), "entrypoint_type": "load_balancer"},
+                        raw={
+                            "backend_port": _get(listener, "backend_port"),
+                            "entrypoint_type": listener_type,
+                        },
                     ))
             elif resource_type == "application_gateway":
+                inventory.resources[-1].attributes["listeners_collected"] = True
+                inventory.resources[-1].attributes["listeners"] = []
                 port_by_id = {
                     str(_get(port, "id", "")).lower(): _get(port, "port")
                     for port in _get(resource, "frontend_ports", []) or []
@@ -614,6 +749,9 @@ def collect_azure_inventory(subscription_id, clients=None):
                         port = int(port_by_id.get(port_id))
                     except (TypeError, ValueError):
                         continue
+                    inventory.resources[-1].attributes["listeners"].append({
+                        "port": port,
+                    })
                     inventory.rules.append(SecurityRule(
                         rule_id=str(_get(listener, "id", _get(listener, "name", ""))),
                         firewall_id=resource_id,

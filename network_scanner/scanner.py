@@ -69,14 +69,90 @@ def _scan_provider(provider, config):
                 role_arn=config.get("role_arn"),
             )
         try:
-            ec2 = config.get("ec2_client") or session.client("ec2")
-            elbv2 = config.get("elbv2_client") or session.client("elbv2")
+            configured_ec2 = config.get("ec2_client")
+            configured_elbv2 = config.get("elbv2_client")
+            configured_elb = config.get("elb_client")
+            if configured_ec2 is not None or region_name:
+                region = region_name or getattr(
+                    getattr(configured_ec2, "meta", None), "region_name", ""
+                )
+                inventory = collect_aws_inventory(
+                    configured_ec2 or session.client("ec2"),
+                    configured_elbv2 or session.client("elbv2"),
+                    configured_elb or session.client("elb"),
+                )
+                for resource in inventory.resources:
+                    resource.region = region
+                return inventory
+
+            discovery_region = getattr(session, "region_name", None) or "us-east-1"
+            discovery_client = session.client("ec2", region_name=discovery_region)
+            regions = discovery_client.describe_regions(AllRegions=True).get("Regions", [])
         except (NoCredentialsError, ProfileNotFound) as error:
             raise CollectorError(
                 "AWS credentials are unavailable. Configure an AWS profile or the "
                 "standard boto3 credential chain."
             ) from error
-        return collect_aws_inventory(ec2, elbv2)
+        except ClientError as error:
+            code = error.response.get("Error", {}).get("Code", "AWS error")
+            message = error.response.get("Error", {}).get("Message", "AWS rejected the request")
+            raise CollectorError(
+                f"AWS region discovery failed ({code}): {message}. "
+                "Grant read-only permission: ec2:DescribeRegions, or set a region "
+                "explicitly in Cloud Connections."
+            ) from error
+        enabled_regions = sorted(
+            region["RegionName"]
+            for region in regions
+            if region.get("RegionName")
+            and region.get("OptInStatus") in {"opt-in-not-required", "opted-in"}
+        )
+        if not enabled_regions:
+            raise CollectorError(
+                "AWS region discovery returned no enabled regions. Verify the AWS "
+                "account's region opt-in status and ec2:DescribeRegions permission."
+            )
+        unknown_regions = [
+            region["RegionName"]
+            for region in regions
+            if region.get("RegionName")
+            and region.get("OptInStatus") not in {
+                "opt-in-not-required", "opted-in", "not-opted-in",
+            }
+        ]
+        inventory = NetworkInventory()
+        inventory.coverage_errors.extend(
+            f"AWS region {region} was not scanned because its opt-in status "
+            "could not be determined."
+            for region in unknown_regions
+        )
+        region_errors = []
+        successful_regions = 0
+        for region in enabled_regions:
+            try:
+                collected = collect_aws_inventory(
+                    session.client("ec2", region_name=region),
+                    session.client("elbv2", region_name=region),
+                    session.client("elb", region_name=region),
+                )
+            except Exception as error:
+                region_errors.append(f"{region}: {error}")
+                continue
+            successful_regions += 1
+            for resource in collected.resources:
+                resource.region = region
+            inventory.resources.extend(collected.resources)
+            inventory.rules.extend(collected.rules)
+            inventory.coverage_errors.extend(collected.coverage_errors)
+        if not successful_regions:
+            raise CollectorError(
+                "AWS network inventory collection failed in every enabled region: "
+                + "; ".join(region_errors)
+            )
+        inventory.coverage_errors.extend(
+            f"AWS region {error}" for error in region_errors
+        )
+        return inventory
     if provider == "azure":
         subscription_id = config.get("subscription_id") or os.getenv("AZURE_SUBSCRIPTION_ID")
         if not subscription_id:

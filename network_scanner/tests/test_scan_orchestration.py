@@ -1,8 +1,10 @@
+from types import SimpleNamespace
+
 import pytest
 
 from network_scanner import scanner
 from network_scanner.collectors import CollectorError
-from network_scanner.models.network import NetworkInventory
+from network_scanner.models.network import NetworkInventory, NetworkResource
 
 
 def test_missing_provider_scope_is_reported_as_an_actionable_scan_error(monkeypatch):
@@ -63,7 +65,7 @@ def test_aws_provider_scan_uses_direct_credentials(monkeypatch):
 
     class FakeSession:
         def client(self, service):
-            assert service in {"ec2", "elbv2"}
+            assert service in {"ec2", "elbv2", "elb"}
             return object()
 
     def fake_session(**kwargs):
@@ -74,7 +76,7 @@ def test_aws_provider_scan_uses_direct_credentials(monkeypatch):
     monkeypatch.setattr(
         scanner,
         "collect_aws_inventory",
-        lambda _ec2, _elbv2: NetworkInventory(),
+        lambda _ec2, _elbv2, _elb: NetworkInventory(),
     )
 
     result = scanner._scan_provider("aws", {
@@ -91,3 +93,38 @@ def test_aws_provider_scan_uses_direct_credentials(monkeypatch):
         "role_arn": None,
         "aws_credentials": credentials,
     }]
+
+
+def test_aws_scan_covers_all_enabled_regions_when_region_is_not_configured(monkeypatch):
+    class FakeSession:
+        region_name = None
+
+        def __init__(self):
+            self.discovery_complete = False
+
+        def client(self, service, region_name=None):
+            if service == "ec2" and region_name == "us-east-1" and not self.discovery_complete:
+                self.discovery_complete = True
+                return SimpleNamespace(describe_regions=lambda **_kwargs: {"Regions": [
+                    {"RegionName": "us-east-1", "OptInStatus": "opt-in-not-required"},
+                    {"RegionName": "eu-west-1", "OptInStatus": "opted-in"},
+                    {"RegionName": "ap-east-1", "OptInStatus": "not-opted-in"},
+                ]})
+            return (service, region_name)
+
+    collected_regions = []
+
+    def collect(ec2, _elbv2, _elb):
+        collected_regions.append(ec2[1])
+        return NetworkInventory(resources=[
+            NetworkResource("vpc", "AWS", f"vpc-{ec2[1]}")
+        ])
+
+    monkeypatch.setattr(scanner, "create_aws_session", lambda **_kwargs: FakeSession())
+    monkeypatch.setattr(scanner, "collect_aws_inventory", collect)
+
+    inventory = scanner._scan_provider("aws", {})
+
+    assert collected_regions == ["eu-west-1", "us-east-1"]
+    assert {resource.region for resource in inventory.resources} == set(collected_regions)
+    assert inventory.coverage_errors == []

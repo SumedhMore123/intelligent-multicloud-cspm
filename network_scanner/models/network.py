@@ -45,6 +45,12 @@ class NetworkFinding:
     evidence: dict[str, Any]
     remediation: str
     category: str = "Direct Exposure"
+    resource_type: str = "NetworkResource"
+    resource_name: str = ""
+    region: str = ""
+    security_impact: str = ""
+    configuration: dict[str, Any] = field(default_factory=dict)
+    detected_at: str = ""
 
     def to_dict(self):
         return {
@@ -57,6 +63,12 @@ class NetworkFinding:
             "evidence": self.evidence,
             "remediation": self.remediation,
             "category": self.category,
+            "resource_type": self.resource_type,
+            "resource_name": self.resource_name,
+            "region": self.region,
+            "security_impact": self.security_impact,
+            "configuration": self.configuration,
+            "detected_at": self.detected_at,
         }
 
 
