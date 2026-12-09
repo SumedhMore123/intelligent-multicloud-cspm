@@ -4,7 +4,7 @@
     window.CSPM_API_BASE_URL ||
     (["localhost", "127.0.0.1"].includes(window.location.hostname)
       ? `${window.location.protocol}//${window.location.hostname}:8765`
-      : "https://api.imcspm.spidy");
+      : window.location.origin);
   window.cspmApiOrigin = () => new URL(window.CSPM_API_BASE_URL);
   const icon = (path) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 

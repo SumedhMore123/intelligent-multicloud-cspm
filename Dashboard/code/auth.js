@@ -26,6 +26,14 @@
   document.body.classList.toggle("dark-mode", darkMode);
   document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
 
+  const isGitHubPages = window.location.hostname.endsWith(".github.io");
+  if (isGitHubPages) {
+    signInLink.href = "./index.html";
+    signInLink.removeAttribute("aria-disabled");
+    signInLink.querySelector("span")?.replaceChildren(document.createTextNode("Enter public demo"));
+    message.hidden = true;
+    return;
+  }
   const apiOrigin = ["localhost", "127.0.0.1"].includes(window.location.hostname)
     ? (() => {
         const origin = new URL(window.location.origin);

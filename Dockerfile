@@ -14,6 +14,10 @@ COPY network_scanner ./network_scanner
 COPY iam-scanner ./iam-scanner
 COPY data_scanner ./data_scanner
 COPY cloud_credentials.py ./cloud_credentials.py
+COPY network_scanner ./network_scanner
+COPY iam-scanner ./iam-scanner
+COPY data_scanner ./data_scanner
+COPY cloud_credentials.py ./cloud_credentials.py
 COPY requirements.txt ./requirements.txt
 
 EXPOSE 10000
