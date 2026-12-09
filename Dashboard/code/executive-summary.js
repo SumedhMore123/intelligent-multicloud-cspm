@@ -330,5 +330,42 @@
   };
   document.getElementById('refreshBtn')?.addEventListener('click', retryExecutiveSummary);
   document.getElementById('execRetry')?.addEventListener('click', retryExecutiveSummary);
+  const datasetButton = document.getElementById('currentDatasetButton');
+  const datasetDialog = document.getElementById('currentDatasetDialog');
+  const datasetBackdrop = document.getElementById('currentDatasetBackdrop');
+  const closeDataset = () => {
+    if (datasetDialog?.open) datasetDialog.close();
+    if (datasetBackdrop) datasetBackdrop.hidden = true;
+  };
+  datasetButton?.addEventListener('click', () => {
+    const shared = window.CSPMShared;
+    const findings = shared?.getFindings?.() || [];
+    const domains = [...new Set(findings.map((finding) => {
+      const value = String(shared.normalizeDomain(finding) || '').toUpperCase();
+      if (value.includes('IAM')) return 'IAM';
+      if (value.includes('NETWORK')) return 'Network';
+      if (value.includes('DATA')) return 'Data';
+      if (value.includes('COMPLIANCE')) return 'Compliance';
+      return value || 'Unspecified';
+    }))].sort();
+    const clouds = [...new Set(findings.map((finding) => shared.normalizeCloud(finding.cloud)))].sort();
+    const timestamps = findings.map((finding) => Date.parse(finding.detected_at || '')).filter(Number.isFinite);
+    const scanDate = timestamps.length ? new Date(Math.max(...timestamps)).toLocaleString() : 'Not recorded';
+    const liveSources = ['IAM','NETWORK','DATA'].filter((domain) => window[`CSPM_LIVE_${domain}_META`]).length;
+    document.getElementById('currentDatasetBody').innerHTML =
+      `<dl class="exec-dataset-grid">
+        <div><dt>Dataset source</dt><dd>${liveSources ? `${liveSources} live scanner domain${liveSources === 1 ? '' : 's'} plus shared CSPM records` : 'Shared CSPM current findings dataset'}</dd></div>
+        <div><dt>Assessment context</dt><dd>Authenticated workspace findings and persisted/current scan results</dd></div>
+        <div><dt>Latest finding timestamp</dt><dd>${escapeHTML(scanDate)}</dd></div>
+        <div><dt>Available domains</dt><dd>${domains.length ? escapeHTML(domains.join(', ')) : 'None recorded'}</dd></div>
+        <div><dt>Cloud coverage</dt><dd>${clouds.length ? escapeHTML(clouds.join(', ')) : 'No cloud findings recorded'}</dd></div>
+        <div><dt>Finding coverage</dt><dd>${findings.length} total records · ${shared.calcMonitoredResources(findings)} monitored resources</dd></div>
+      </dl>
+      <p class="exec-dataset-note">Coverage reflects the current available dataset only. A provider or domain with zero records is awaiting scan data and is not evidence of a secure state.</p>`;
+    if (datasetBackdrop) datasetBackdrop.hidden = false;
+    if (datasetDialog?.showModal) datasetDialog.showModal();
+  });
+  document.getElementById('currentDatasetClose')?.addEventListener('click', closeDataset);
+  datasetBackdrop?.addEventListener('click', closeDataset);
   renderExecutiveSummary();
 })();

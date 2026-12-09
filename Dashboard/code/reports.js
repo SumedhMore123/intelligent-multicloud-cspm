@@ -289,27 +289,64 @@
     await new Promise((resolve) => setTimeout(resolve, 140));
     try {
       const snapshot = buildSnapshot();
+      const apiOrigin = window.cspmApiOrigin();
+      const response = await fetch(new URL('/api/reports/generate', apiOrigin), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: snapshot.type,
+          cloud: snapshot.filters.cloud,
+          domain: snapshot.filters.domain,
+          severity: snapshot.filters.severity,
+          status: snapshot.filters.status,
+          dateRange: snapshot.filters.dateRange
+        })
+      });
+      const backendReport = await response.json();
+      if (!response.ok) throw new Error(backendReport.error || 'Report generation failed.');
+      if (!backendReport || !Array.isArray(backendReport.security_findings)) throw new Error('Report service returned invalid data.');
+      if (!backendReport.security_findings.length) throw new Error('No live CSPM findings are available for this report scope.');
       $('reportGeneratedAt').textContent = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(snapshot.data.generatedAt));
       $('reportPreviewStatus').textContent = 'Generated'; $('reportStatusMessage').textContent = `${snapshot.data.title} generated from ${snapshot.data.totalRecords} current CSPM findings.`;
-    } catch (_) {
+    } catch (error) {
       state.generatedSnapshot = null; state.generatedAt = null;
-      $('reportStatusMessage').innerHTML = 'Unable to generate report. Check the selected scope and retry. <button id="reportRetryGeneration" class="btn btn-quiet" type="button">Retry</button>';
+      $('reportStatusMessage').innerHTML = `${esc(error instanceof Error ? error.message : 'Unable to generate report.')} <button id="reportRetryGeneration" class="btn btn-quiet" type="button">Retry</button>`;
     } finally {
       state.busy = false; $('reportGenerate').removeAttribute('aria-busy'); $('reportGenerate').innerHTML = `<span data-cspm-icon="reports" aria-hidden="true">${window.CSPM_ICONS.reports}</span> Generate report`; renderPreview();
     }
   }
-  function downloadJson() {
+  async function downloadJson() {
     if (!state.generatedSnapshot) return;
     const { data, type, filters } = state.generatedSnapshot;
-    const payload = { report: data.title, generated: data.generatedAt, dataSource: data.source, scope: data.scope, filters, frameworkMappings: data.frameworkMappings, metrics: data.metrics, results: data.rows, findings: data.rawFindings };
-    download(`cspm-${type}-report-${data.generatedAt.slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
-    $('reportStatusMessage').textContent = 'Downloaded scoped report data as JSON.';
+    try {
+      const apiOrigin = window.cspmApiOrigin();
+      const params = new URLSearchParams({ type, format: 'json', cloud: filters.cloud, domain: filters.domain, severity: filters.severity, status: filters.status });
+      const response = await fetch(new URL(`/api/reports/download?${params}`, apiOrigin), { credentials: 'include', cache: 'no-store' });
+      if (!response.ok) throw new Error(`Report download failed (${response.status}).`);
+      const blob = await response.blob();
+      const filename = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || `cspm-${type}-report-${data.generatedAt.slice(0, 10)}.json`;
+      download(filename, await blob.text(), 'application/json');
+      $('reportStatusMessage').textContent = 'Downloaded the generated report as JSON.';
+    } catch (error) {
+      $('reportStatusMessage').textContent = error instanceof Error ? error.message : 'JSON report download failed.';
+    }
   }
-  function downloadCsv() {
+  async function downloadCsv() {
     if (!state.generatedSnapshot) return;
     const snapshot = state.generatedSnapshot;
-    download(`cspm-${snapshot.type}-report-${snapshot.data.generatedAt.slice(0, 10)}.csv`, csvFor(snapshot), 'text/csv');
-    $('reportStatusMessage').textContent = 'Downloaded scoped report data as CSV.';
+    try {
+      const apiOrigin = window.cspmApiOrigin();
+      const params = new URLSearchParams({ type: snapshot.type, format: 'csv', cloud: snapshot.filters.cloud, domain: snapshot.filters.domain, severity: snapshot.filters.severity, status: snapshot.filters.status });
+      const response = await fetch(new URL(`/api/reports/download?${params}`, apiOrigin), { credentials: 'include', cache: 'no-store' });
+      if (!response.ok) throw new Error(`Report download failed (${response.status}).`);
+      const blob = await response.blob();
+      const filename = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || `cspm-${snapshot.type}-report-${snapshot.data.generatedAt.slice(0, 10)}.csv`;
+      download(filename, await blob.text(), 'text/csv');
+      $('reportStatusMessage').textContent = 'Downloaded the generated report as CSV.';
+    } catch (error) {
+      $('reportStatusMessage').textContent = error instanceof Error ? error.message : 'CSV report download failed.';
+    }
   }
   function refreshData() {
     shared = window.CSPMShared;

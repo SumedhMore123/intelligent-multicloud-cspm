@@ -202,3 +202,27 @@ body.dark-mode .exec-cloud-row[data-provider="AWS"] .exec-cloud-icon { color: #E
   .exec-skeleton { animation: none; }
   .exec-gauge, .exec-panel, .exec-domain-card, .exec-recommendation, .exec-risk-fill, .exec-cloud-fill, .exec-priority-item { animation: none !important; transition: none !important; }
 }
+
+.exec-scan-label { cursor: pointer; border: 1px solid var(--border); }
+.exec-dataset-backdrop { position: fixed; z-index: 1089; inset: 0; background: rgba(12,8,10,.52); backdrop-filter: blur(3px); }
+.exec-dataset-dialog {
+  width: min(620px, calc(100vw - 28px));
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--r-lg);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-drop);
+}
+.exec-dataset-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:18px 20px 14px; border-bottom:1px solid var(--border-soft); background:var(--bg-panel); }
+.exec-dataset-head h2 { margin-top:4px; color:var(--ink-strong); font-size:18px; }
+.exec-dataset-body { max-height:calc(100dvh - 130px); overflow-y:auto; padding:16px 20px 20px; }
+.exec-dataset-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0; }
+.exec-dataset-grid div { min-width:0; padding:10px; border:1px solid var(--border-soft); border-radius:9px; background:var(--surface-soft); }
+.exec-dataset-grid dt { margin-bottom:5px; color:var(--muted); font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+.exec-dataset-grid dd { overflow-wrap:anywhere; margin:0; color:var(--ink-strong); font-size:12.5px; font-weight:700; line-height:1.45; }
+.exec-dataset-note { margin-top:12px; color:var(--muted); font-size:12.5px; line-height:1.55; }
+@media (max-width:560px) { .exec-dataset-grid { grid-template-columns:1fr; } }

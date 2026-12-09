@@ -54,7 +54,7 @@ class OIDCAuthenticator:
         client_secret=None,
         redirect_uri=None,
         dashboard_url=None,
-        data_root=USER_DATA_ROOT,
+        data_root=None,
         token_auth_method=None,
     ):
         self.issuer = issuer or os.getenv("OIDC_ISSUER", "").strip()
@@ -69,7 +69,8 @@ class OIDCAuthenticator:
         self.token_auth_method = token_auth_method or os.getenv(
             "OIDC_TOKEN_AUTH_METHOD", "client_secret_basic"
         )
-        self.data_root = Path(data_root)
+        configured_data_root = data_root or os.getenv("CSPM_DATA_ROOT")
+        self.data_root = Path(configured_data_root) if configured_data_root else USER_DATA_ROOT
         self._pending = {}
         self._sessions = {}
         self._lock = threading.RLock()
@@ -133,6 +134,26 @@ class OIDCAuthenticator:
             and parsed.password is None
         )
 
+    @staticmethod
+    def _safe_public_url(value, allowed_paths=None):
+        if not isinstance(value, str) or "\r" in value or "\n" in value:
+            return False
+        try:
+            parsed = urlsplit(value)
+            parsed.port
+        except ValueError:
+            return False
+        if allowed_paths is not None and parsed.path not in allowed_paths:
+            return False
+        return (
+            parsed.scheme == "https"
+            and bool(parsed.hostname)
+            and parsed.username is None
+            and parsed.password is None
+            and not parsed.query
+            and not parsed.fragment
+        )
+
     def _get_metadata(self):
         self._require_configuration()
         with self._lock:
@@ -144,19 +165,27 @@ class OIDCAuthenticator:
             raise AuthenticationError(
                 "OIDC_TOKEN_AUTH_METHOD must be client_secret_basic or client_secret_post."
             )
-        if not self._safe_loopback_url(
+        local_redirect = self._safe_loopback_url(
             self.redirect_uri, 8765, {"/auth/callback"}
-        ):
+        )
+        public_redirect = self._safe_public_url(
+            self.redirect_uri, {"/auth/callback"}
+        )
+        if not (local_redirect or public_redirect):
             raise AuthenticationError(
-                "OIDC_REDIRECT_URI must use the local /auth/callback URL on port 8765."
+                "OIDC_REDIRECT_URI must be an HTTPS callback or the local "
+                "/auth/callback URL on port 8765."
             )
-        if not self._safe_loopback_url(self.dashboard_url, 8000, {"", "/"}):
+        local_dashboard = self._safe_loopback_url(
+            self.dashboard_url, 8000, {"", "/"}
+        )
+        public_dashboard = self._safe_public_url(
+            self.dashboard_url, {"", "/"}
+        )
+        if not (local_dashboard or public_dashboard):
             raise AuthenticationError(
-                "CSPM_DASHBOARD_URL must use the local dashboard URL on port 8000."
-            )
-        if urlsplit(self.redirect_uri).hostname != urlsplit(self.dashboard_url).hostname:
-            raise AuthenticationError(
-                "OIDC_REDIRECT_URI and CSPM_DASHBOARD_URL must use the same local hostname."
+                "CSPM_DASHBOARD_URL must be an HTTPS dashboard origin or "
+                "http://localhost:8000 or http://127.0.0.1:8000."
             )
         metadata = self._fetch_json(
             f"{self.issuer.rstrip('/')}/.well-known/openid-configuration"

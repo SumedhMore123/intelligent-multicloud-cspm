@@ -18,8 +18,7 @@
   let sessionId = sessionStorage.getItem("spidy-assistant-session");
 
   function apiUrl(path) {
-    const origin = new URL(window.location.origin);
-    origin.port = "8765";
+    const origin = window.cspmApiOrigin();
     return new URL(path, origin);
   }
 

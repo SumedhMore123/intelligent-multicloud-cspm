@@ -26,8 +26,13 @@
   document.body.classList.toggle("dark-mode", darkMode);
   document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
 
-  const apiOrigin = new URL(window.location.origin);
-  apiOrigin.port = "8765";
+  const apiOrigin = ["localhost", "127.0.0.1"].includes(window.location.hostname)
+    ? (() => {
+        const origin = new URL(window.location.origin);
+        origin.port = "8765";
+        return origin;
+      })()
+    : new URL(window.CSPM_API_BASE_URL || "https://api.imcspm.spidy");
   const loginUrl = new URL("/auth/login", apiOrigin);
   loginUrl.searchParams.set("next", "/code/index.html");
   signInLink.href = loginUrl.href;

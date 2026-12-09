@@ -1069,7 +1069,8 @@ function renderTopFindings(findings) {
     if (f.category || f.domain) cloudDomainInfo.push(f.category || f.domain);
     const cloudMeta = cloudDomainInfo.join(" &bull; ");
 
-    html += '<div class="top-finding-item">';
+    const findingIndex = (window.CSPM_FINDINGS || []).indexOf(f);
+    html += '<div class="top-finding-item" role="button" tabindex="0" data-dashboard-finding-index="' + findingIndex + '" aria-label="Open details for ' + title.replace(/"/g, '&quot;') + '">';
     html +=   '<div class="top-finding-left">';
     html +=     '<div class="top-finding-avatar top-finding-avatar-' + (["critical", "high", "medium", "low"].includes(sevLower) ? sevLower : "medium") + '" aria-hidden="true">' + avatarText + '</div>';
     html +=     '<div class="top-finding-content">';
@@ -1565,7 +1566,7 @@ function renderDashTable() {
       if (findingIndex >= 0) remediationParams.set("finding_index", String(findingIndex));
       if (f.finding_id) remediationParams.set("finding_id", String(f.finding_id));
       
-      html += '<tr class="dashboard-table-row" title="' + (f.evidence ? f.evidence.replace(/"/g, '&quot;') : title.replace(/"/g, '&quot;')) + '">';
+      html += '<tr class="dashboard-table-row" tabindex="0" data-dashboard-finding-index="' + findingIndex + '" title="' + (f.evidence ? f.evidence.replace(/"/g, '&quot;') : title.replace(/"/g, '&quot;')) + '">';
       html +=   '<td><span class="finding-badge ' + badgeClass + '">' + sev + '</span></td>';
       
       html +=   '<td>';
@@ -2096,8 +2097,7 @@ function refreshDashboard() {
   refreshDashTable(findings);
 }
 
-const dashboardScanApiOrigin = new URL(window.location.origin);
-dashboardScanApiOrigin.port = "8765";
+const dashboardScanApiOrigin = window.cspmApiOrigin();
 
 async function dashboardScanApi(path, options = {}) {
   const response = await fetch(new URL(path, dashboardScanApiOrigin), {
@@ -2388,6 +2388,129 @@ window.CSPMShared = Object.freeze({
   getCSPMSettings: () => window.CSPMSettings?.getCSPMSettings?.() || { theme: "light", tablePageSize: 20, showNotificationBadge: true },
   saveCSPMSettings: (changes) => window.CSPMSettings?.saveCSPMSettings?.(changes) || false,
   resetCSPMSettings: () => window.CSPMSettings?.resetCSPMSettings?.() || false,
+});
+
+function evidenceText(value) {
+  if (typeof value === "string") return value;
+  if (value == null) return "";
+  try { return JSON.stringify(value, null, 2); } catch (_) { return String(value); }
+}
+
+function fallbackFindingRemediation(finding) {
+  const title = String(finding.finding || "").toLower();
+  if (/mfa|multi-factor/.test(title)) return "Require MFA for the affected identity, verify recovery factors, and review sign-in activity.";
+  if (/wildcard|excessive permission|administrative/.test(title)) return "Replace wildcard or excessive permissions with the least-privilege actions and resources required for the workload.";
+  if (/public|internet|ssh|inbound|security group/.test(title)) return "Restrict public exposure to approved sources, remove direct administrative access, and verify network policy changes.";
+  if (/encrypt|encryption/.test(title)) return "Enable encryption with an approved key policy, validate existing data at rest, and review key access.";
+  if (/logging|cloudtrail|audit/.test(title)) return "Enable centralized audit logging, protect log storage from modification, and verify alert delivery.";
+  if (/access key|credential|rotation/.test(title)) return "Rotate or deactivate the affected credential, update dependent workloads, and review key usage history.";
+  return "Validate the finding evidence, apply the least-privilege or configuration correction for the affected resource, and re-run the relevant scan.";
+}
+
+async function openDashboardFindingDrawer(finding) {
+  if (!finding) return;
+  const drawer = document.getElementById("dashboardFindingDrawer");
+  const backdrop = document.getElementById("dashboardDrawerBackdrop");
+  if (!drawer || !backdrop) return;
+  const evidence = evidenceText(finding.evidence) || "No evidence recorded.";
+  const impact = `${normalizeSeverity(finding.severity)} severity risk on ${finding.resource_type || "the affected resource"} ${finding.resource_id || ""}.`;
+  const fallback = fallbackFindingRemediation(finding);
+  document.getElementById("dashboardDrawerTitle").textContent = finding.finding || finding.finding_id || "Finding";
+  document.getElementById("dashboardDrawerContent").innerHTML =
+    `<dl class="dashboard-drawer-meta">
+      <div><dt>Finding ID</dt><dd>${String(finding.finding_id || "Not recorded").replace(/</g, "&lt;")}</dd></div>
+      <div><dt>Affected resource</dt><dd>${String(finding.resource_id || "Not recorded").replace(/</g, "&lt;")}</dd></div>
+      <div><dt>Security domain</dt><dd>${String(normalizeDomain(finding) || "Unspecified").replace(/</g, "&lt;")}</dd></div>
+      <div><dt>Category</dt><dd>${String(finding.category || "Not recorded").replace(/</g, "&lt;")}</dd></div>
+      <div><dt>Severity</dt><dd><span class="finding-badge badge-sev-${normalizeSeverity(finding.severity).toLowerCase()}">${normalizeSeverity(finding.severity)}</span></dd></div>
+      <div><dt>Status</dt><dd>${String(normalizeStatus(finding.status)).replace(/</g, "&lt;")}</dd></div>
+    </dl>
+    <section class="dashboard-drawer-section"><h3>Description</h3><p>${String(finding.description || finding.finding || "No description recorded").replace(/</g, "&lt;")}</p></section>
+    <section class="dashboard-drawer-section"><h3>Evidence and technical details</h3><pre>${evidence.replace(/</g, "&lt;")}</pre></section>
+    <section class="dashboard-drawer-section"><h3>Potential security impact</h3><p>${impact.replace(/</g, "&lt;")}</p></section>
+    <section class="dashboard-drawer-section"><h3>Recommended remediation</h3><p>${fallback.replace(/</g, "&lt;")}</p></section>
+    <section class="dashboard-drawer-section ai-remediation-section"><h3>Spidy AI recommendation</h3><div id="dashboardAiRecommendation" role="status"><span class="dashboard-ai-loading">Requesting finding-specific guidance…</span></div></section>`;
+  drawer.classList.add("is-open");
+  drawer.setAttribute("aria-hidden", "false");
+  drawer.inert = false;
+  backdrop.hidden = false;
+  document.body.classList.add("drawer-open");
+  document.getElementById("dashboardDrawerClose").focus();
+
+  const apiOrigin = window.cspmApiOrigin();
+  try {
+    const response = await fetch(new URL("/api/aiml/retrieve-remediation", apiOrigin), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: finding.cloud || "Unknown",
+        service: finding.service || finding.resource_type || "CSPM",
+        resource_type: finding.resource_type || "Unknown",
+        finding_id: finding.finding_id || null,
+        resource_id: finding.resource_id || null,
+        finding_title: finding.finding || null,
+        finding_description: finding.description || finding.finding || null,
+        observed_pattern: evidenceText(finding.evidence).slice(0, 4000),
+        evidence: typeof finding.evidence === "object" && finding.evidence ? finding.evidence : { evidence: evidenceText(finding.evidence) },
+        finding_category: finding.category || normalizeDomain(finding),
+        top_k: 5
+      })
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "AI remediation unavailable");
+    const result = payload.result || payload;
+    const records = Array.isArray(result.results) ? result.results : [];
+    const target = document.getElementById("dashboardAiRecommendation");
+    if (!target) return;
+    if (records.length) {
+      target.innerHTML = `<p class="ai-recommendation-label">AI-generated, advisory only — verify before use</p>` +
+        records.slice(0, 3).map((item) => `<article><strong>${String(item.title || item.action || "Recommended action").replace(/</g,"&lt;")}</strong><p>${String(item.remediation || item.description || item.text || item.content || JSON.stringify(item)).replace(/</g,"&lt;")}</p></article>`).join("");
+    } else {
+      target.innerHTML = `<p class="ai-recommendation-label">AI service returned no matching recommendation. Verified fallback:</p><p>${fallback.replace(/</g,"&lt;")}</p>`;
+    }
+  } catch (error) {
+    const target = document.getElementById("dashboardAiRecommendation");
+    if (target) target.innerHTML = `<p class="ai-recommendation-label">AI unavailable or timed out. Verified fallback:</p><p>${fallback.replace(/</g,"&lt;")}</p>`;
+  }
+}
+
+function closeDashboardFindingDrawer() {
+  const drawer = document.getElementById("dashboardFindingDrawer");
+  const backdrop = document.getElementById("dashboardDrawerBackdrop");
+  if (!drawer || !drawer.classList.contains("is-open")) return;
+  drawer.classList.remove("is-open");
+  drawer.setAttribute("aria-hidden", "true");
+  drawer.inert = true;
+  if (backdrop) backdrop.hidden = true;
+  document.body.classList.remove("drawer-open");
+}
+
+document.addEventListener("click", function(event) {
+  const target = event.target.closest("[data-dashboard-finding-index]");
+  if (target) {
+    const index = Number(target.dataset.dashboardFindingIndex);
+    const finding = (window.CSPM_FINDINGS || [])[index];
+    if (finding) openDashboardFindingDrawer(finding);
+  }
+});
+document.addEventListener("keydown", function(event) {
+  if (event.key === "Escape") {
+    closeDashboardFindingDrawer();
+    return;
+  }
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const target = event.target.closest("[data-dashboard-finding-index]");
+  if (target) {
+    event.preventDefault();
+    const index = Number(target.dataset.dashboardFindingIndex);
+    const finding = (window.CSPM_FINDINGS || [])[index];
+    if (finding) openDashboardFindingDrawer(finding);
+  }
+});
+document.addEventListener("DOMContentLoaded", function() {
+  document.getElementById("dashboardDrawerClose")?.addEventListener("click", closeDashboardFindingDrawer);
+  document.getElementById("dashboardDrawerBackdrop")?.addEventListener("click", closeDashboardFindingDrawer);
 });
 
 loadTheme();

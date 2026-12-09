@@ -29,7 +29,6 @@
         <h1 id="dashGreeting">Good afternoon, Admin</h1>
         <p class="subtitle">Current security posture from the findings available in this workspace</p>
       </div>
-
       <div class="topbar-actions">
 
         <label class="topbar-search-pill" for="topbarSearchInput">
@@ -307,7 +306,11 @@
 
 </div>
 
-
+<div class="drawer-backdrop" id="dashboardDrawerBackdrop" hidden></div>
+<aside class="finding-drawer" id="dashboardFindingDrawer" role="dialog" aria-modal="true" aria-labelledby="dashboardDrawerTitle" aria-hidden="true" inert>
+  <div class="drawer-head"><div><span class="drawer-eyebrow">Finding details</span><h2 id="dashboardDrawerTitle">Finding</h2></div><button class="icon-btn" id="dashboardDrawerClose" type="button" aria-label="Close finding details"><span data-cspm-icon="close"></span></button></div>
+  <div class="drawer-content" id="dashboardDrawerContent"></div>
+</aside>
 <!-- Load the optional integration config before the dashboard data layer. -->
 <script src="integration-config.js"></script>
 <script src="data.js"></script>

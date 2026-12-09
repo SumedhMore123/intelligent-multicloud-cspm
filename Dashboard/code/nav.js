@@ -1,5 +1,11 @@
 // Shared CSPM navigation and inline SVG icon registry.
 (function () {
+  window.CSPM_API_BASE_URL =
+    window.CSPM_API_BASE_URL ||
+    (["localhost", "127.0.0.1"].includes(window.location.hostname)
+      ? `${window.location.protocol}//${window.location.hostname}:8765`
+      : "https://api.imcspm.spidy");
+  window.cspmApiOrigin = () => new URL(window.CSPM_API_BASE_URL);
   const icon = (path) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 
   const icons = {
@@ -178,8 +184,7 @@
       }
     };
 
-    const apiOrigin = new URL(window.location.origin);
-    apiOrigin.port = '8765';
+    const apiOrigin = window.cspmApiOrigin();
     fetch(new URL('/api/auth/cloud-config', apiOrigin), {
       credentials: 'include',
       cache: 'no-store'
@@ -241,6 +246,8 @@
         <div class="nav-group-children" id="domainsSubnav">
           <a href="iam.html" class="nav-item nav-link nav-child" data-path="iam.html" data-tooltip="IAM Security" title="IAM Security"><span class="nav-label">${icons.iam}<span class="nav-text">IAM Security</span></span></a>
           <a href="network.html" class="nav-item nav-link nav-child" data-path="network.html" data-tooltip="Network Security" title="Network Security"><span class="nav-label">${icons.network}<span class="nav-text">Network Security</span></span></a>
+          <a href="counterfactual.html" class="nav-item nav-link nav-child" data-path="counterfactual.html" data-tooltip="Counterfactual Remediation Intelligence" title="Counterfactual Remediation Intelligence"><span class="nav-label">${icons.ai}<span class="nav-text">Counterfactual Remediation Intelligence</span></span></a>
+          <a href="attack-path-validation.html" class="nav-item nav-link nav-child" data-path="attack-path-validation.html" data-tooltip="Attack-Path Validation Intelligence" title="Attack-Path Validation Intelligence"><span class="nav-label">${icons.ai}<span class="nav-text">Attack-Path Validation Intelligence</span></span></a>
           <a href="data.html" class="nav-item nav-link nav-child" data-path="data.html" data-tooltip="Data & Compliance" title="Data & Compliance"><span class="nav-label">${icons.data}<span class="nav-text">Data &amp; Compliance</span></span></a>
           <a href="ai.html" class="nav-item nav-link nav-child" data-path="ai.html" data-tooltip="AI Intelligence" title="AI Intelligence"><span class="nav-label">${icons.ai}<span class="nav-text">AI Intelligence</span></span></a>
           <a href="assistant.html" class="nav-item nav-link nav-child" data-path="assistant.html" data-tooltip="SPIDY AI Assistant" title="SPIDY AI Assistant"><span class="nav-label">${icons.ai}<span class="nav-text">SPIDY AI Assistant</span></span></a>
@@ -270,8 +277,7 @@
     status.textContent = 'Signing out...';
     status.dataset.state = 'loading';
     try {
-      const apiOrigin = new URL(window.location.origin);
-      apiOrigin.port = '8765';
+      const apiOrigin = window.cspmApiOrigin();
       const response = await fetch(new URL('/auth/logout', apiOrigin), {
         method: 'POST',
         credentials: 'include'
@@ -342,7 +348,11 @@
       if (requestInFlight || document.hidden) return;
       requestInFlight = true;
       try {
-        const response = await fetch('/api/notifications', { credentials: 'include' });
+        const apiOrigin = window.cspmApiOrigin();
+        const response = await fetch(new URL('/api/notifications', apiOrigin), {
+          credentials: 'include',
+          cache: 'no-store'
+        });
         if (!response.ok) throw new Error(`Notification request failed (${response.status}).`);
         render(await response.json());
         center.title = 'Notifications';
@@ -365,7 +375,8 @@
       setOpen(opening);
       if (opening && latest.some((item) => !item.read)) {
         try {
-          const response = await fetch('/api/notifications/read', {
+          const apiOrigin = window.cspmApiOrigin();
+          const response = await fetch(new URL('/api/notifications/read', apiOrigin), {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },

@@ -251,8 +251,7 @@
   }
 
   function apiUrl(path) {
-    const apiOrigin = new URL(window.location.origin);
-    apiOrigin.port = "8765";
+    const apiOrigin = window.cspmApiOrigin();
     return new URL(path, apiOrigin);
   }
 

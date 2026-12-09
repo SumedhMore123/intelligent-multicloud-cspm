@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>CSPM Platform - Attack-Path Validation Intelligence</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" id="appSidebar"></aside>
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left"><div class="network-title-icon" data-cspm-icon="ai" aria-hidden="true"></div><div><h1>Attack-Path Validation Intelligence</h1><p class="subtitle">Evidence-driven feasibility validation under a modeled attacker capability</p></div></div>
+        <div class="topbar-actions"><button id="apviRefresh" class="btn btn-outline" type="button">Refresh</button><button id="themeToggle" class="theme-toggle" type="button"><span data-cspm-icon="moon"></span><span>Dark</span></button></div>
+      </header>
+      <main class="content">
+        <section class="apvi-toolbar panel">
+          <label for="apviProfile">Attacker capability
+            <select id="apviProfile"></select>
+          </label>
+          <div id="apviProfileDetails" class="apvi-profile-details"></div>
+        </section>
+
+        <section class="cri-metrics" id="apviMetrics" aria-label="Validation overview"></section>
+
+        <section class="cri-grid">
+          <article class="panel cri-panel">
+            <div class="panel-heading"><div><span class="network-kicker">VISUALIZATION</span><h2>Validation Attack Paths</h2></div><span data-cspm-icon="network"></span></div>
+            <div id="apviGraph" class="cri-graph"></div>
+          </article>
+          <article class="panel cri-panel">
+            <div class="panel-heading"><div><span class="network-kicker">COVERAGE</span><h2>Data Completeness</h2></div><span data-cspm-icon="info"></span></div>
+            <div id="apviCoverage" class="apvi-coverage"></div>
+          </article>
+        </section>
+
+        <section class="panel cri-panel">
+          <div class="panel-heading"><div><span class="network-kicker">FINDING VALIDATION</span><h2>Findings Evaluated</h2></div></div>
+          <div id="apviResults" class="apvi-results"></div>
+        </section>
+
+        <section class="panel cri-panel">
+          <div class="panel-heading"><div><span class="network-kicker">HISTORY</span><h2>Validation History</h2></div></div>
+          <div id="apviHistory" class="apvi-history"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="nav.js"></script>
+  <script src="script.js"></script>
+  <script src="attack-path-validation.js"></script>
+</body>
+</html>

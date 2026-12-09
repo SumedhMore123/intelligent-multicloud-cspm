@@ -43,7 +43,9 @@
     return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(date);
   }
   function availableOptions() {
-    const domains = [...new Set(findings.map(domainLabel))].sort((a, b) => a.localeCompare(b));
+    const observed = [...new Set(findings.map(domainLabel))];
+    const supported = ["IAM", "Network", "Data", "Compliance"];
+    const domains = [...new Set([...supported, ...observed])].sort((a, b) => a.localeCompare(b));
     const types = [...new Set(findings.map((f) => String(f.resource_type || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     filterDefs.find((d) => d.key === "domain").values = domains.map((value) => [value, value]);
     filterDefs.find((d) => d.key === "resourceType").values = types.map((value) => [value, value]);
@@ -178,6 +180,8 @@
     return `<div class="drawer-id-row"><code id="copyValue">${esc(f.finding_id || "Not recorded")}</code><button class="copy-id" id="copyFindingId" type="button"><span data-cspm-icon="copy">${window.CSPM_ICONS.copy}</span><span>Copy ID</span></button></div>
       <dl class="drawer-meta">${fields.map(([label, value]) => `<div class="drawer-field"><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
       <section class="drawer-section"><h3>Evidence</h3><p class="evidence-text">${esc(evidenceText(f.evidence) || "No evidence recorded for this finding.")}</p></section>
+      <section class="drawer-section"><h3>Potential security impact</h3><p class="evidence-text">${esc(`${severity(f)} severity impact on ${f.resource_type || "the affected resource"} ${f.resource_id || ""}.`)}</p></section>
+      <section class="drawer-section"><h3>Spidy AI remediation</h3><div id="findingAiRecommendation" role="status"><p class="evidence-text">Requesting finding-specific guidance…</p></div></section>
       <section class="drawer-section"><h3>Related findings</h3>${related.length ? `<div class="related-list">${related.map(({ finding: item, index, reason }) => `<button class="related-item" type="button" data-open-id="${esc(item.finding_id || "")}" data-record-index="${index}"><span class="related-main"><strong>${esc(item.finding || "Untitled finding")}</strong><small>${esc(item.finding_id || "No ID")} · ${esc(item.resource_id || "Resource not recorded")} · ${esc(severity(item))}</small></span><span class="related-reason">${esc(reason)}</span></button>`).join("")}</div>` : `<p class="evidence-text">No directly related findings found.</p>`}</section>
       ${domainLabel(f) === "IAM" ? `<a class="drawer-action" href="iam.html"><span data-cspm-icon="iam" aria-hidden="true"></span>Open IAM Security</a>` : `<a class="drawer-action" href="index.html#latestFindingsPanel"><span data-cspm-icon="dashboard" aria-hidden="true"></span>Open Dashboard</a>`}`;
   }
@@ -209,6 +213,48 @@
     $("drawerBackdrop").hidden = false; document.body.classList.add("drawer-open");
     if (!fromUrl) updateUrl(finding.finding_id, resolvedIndex);
     renderTable(); $("drawerClose").focus();
+    const fallback = (function () {
+      const title = String(finding.finding || "").toLowerCase();
+      if (/mfa|multi-factor/.test(title)) return "Require MFA for the affected identity and review sign-in activity.";
+      if (/wildcard|excessive permission/.test(title)) return "Replace wildcard or excessive permissions with least-privilege actions and resources.";
+      if (/public|internet|ssh|inbound|security group/.test(title)) return "Restrict public exposure to approved sources and verify network policy changes.";
+      if (/encrypt|encryption/.test(title)) return "Enable encryption with an approved key policy and review key access.";
+      if (/logging|cloudtrail|audit/.test(title)) return "Enable centralized audit logging and protect log storage.";
+      if (/access key|credential|rotation/.test(title)) return "Rotate or deactivate the affected credential and review usage history.";
+      return "Validate the evidence, apply the least-privilege or configuration correction, and re-run the relevant scan.";
+    })();
+    (async () => {
+      const target = $("findingAiRecommendation");
+      const apiOrigin = window.cspmApiOrigin();
+      try {
+        const response = await fetch(new URL("/api/aiml/retrieve-remediation", apiOrigin), {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider: finding.cloud || "Unknown",
+            service: finding.service || finding.resource_type || "CSPM",
+            resource_type: finding.resource_type || "Unknown",
+            finding_id: finding.finding_id || null,
+            resource_id: finding.resource_id || null,
+            finding_title: finding.finding || null,
+            finding_description: finding.description || finding.finding || null,
+            observed_pattern: evidenceText(finding.evidence).slice(0, 4000),
+            evidence: typeof finding.evidence === "object" && finding.evidence ? finding.evidence : { evidence: evidenceText(finding.evidence) },
+            finding_category: finding.category || domainLabel(finding),
+            top_k: 5
+          })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "AI remediation unavailable");
+        const records = Array.isArray(payload?.result?.results) ? payload.result.results : [];
+        if (target) target.innerHTML = records.length
+          ? `<p class="evidence-text"><strong>AI-generated, advisory only — verify before use</strong></p>` + records.slice(0, 3).map((item) => `<p class="evidence-text">${esc(item.remediation || item.description || item.text || item.title || JSON.stringify(item))}</p>`).join("")
+          : `<p class="evidence-text"><strong>AI service returned no recommendation. Verified fallback:</strong> ${esc(fallback)}</p>`;
+      } catch (_) {
+        if (target) target.innerHTML = `<p class="evidence-text"><strong>AI unavailable or timed out. Verified fallback:</strong> ${esc(fallback)}</p>`;
+      }
+    })();
   }
   function closeDrawer(fromPop = false) {
     if (!$("findingDrawer").classList.contains("is-open")) return;

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>CSPM Platform - Counterfactual Remediation Intelligence</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" id="appSidebar"></aside>
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left"><div class="network-title-icon" data-cspm-icon="ai" aria-hidden="true"></div><div><h1>Counterfactual Remediation Intelligence</h1><p class="subtitle">Potential attack paths and evidence-based remediation trade-offs</p></div></div>
+        <div class="topbar-actions"><button id="criRefresh" class="btn btn-outline" type="button">Refresh</button></div>
+      </header>
+      <main class="content">
+        <section class="cri-metrics" id="criMetrics" aria-label="Attack path overview"></section>
+
+        <section class="cri-grid">
+          <article class="panel cri-panel">
+            <div class="panel-heading"><div><span class="network-kicker">VISUALIZATION</span><h2>Attack Path Overview</h2></div><span data-cspm-icon="network"></span></div>
+            <div id="criGraph" class="cri-graph" aria-label="Attack path graph"></div>
+          </article>
+          <article class="panel cri-panel">
+            <div class="panel-heading"><div><span class="network-kicker">CONFIDENCE</span><h2>Data Coverage</h2></div><span data-cspm-icon="info"></span></div>
+            <div id="criCoverage" class="cri-coverage"></div>
+          </article>
+        </section>
+
+        <section class="panel cri-panel">
+          <div class="panel-heading"><div><span class="network-kicker">COUNTERFACTUAL COMPARISON</span><h2>Remediation Candidates</h2></div><span data-cspm-icon="policies"></span></div>
+          <div id="criCandidates" class="cri-candidates"></div>
+        </section>
+
+        <section class="cri-grid">
+          <article class="panel cri-panel">
+            <div class="panel-heading"><div><span class="network-kicker">BEFORE / AFTER</span><h2>Counterfactual Simulation</h2></div><span data-cspm-icon="activity"></span></div>
+            <div id="criSimulation" class="cri-empty">Select a remediation candidate to run a non-destructive simulation.</div>
+          </article>
+          <article class="panel cri-panel">
+            <div class="panel-heading"><div><span class="network-kicker">RECOMMENDATION PLAN</span><h2>Recommended Remediation Plan</h2></div><span data-cspm-icon="high"></span></div>
+            <div id="criPlan" class="cri-plan"></div>
+          </article>
+        </section>
+
+        <section class="panel cri-panel">
+          <div class="panel-heading"><div><span class="network-kicker">POTENTIAL PATHS</span><h2>Identified Attack Paths</h2></div></div>
+          <div id="criPaths" class="cri-paths"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="nav.js"></script>
+  <script src="script.js"></script>
+  <script src="counterfactual.js"></script>
+</body>
+</html>

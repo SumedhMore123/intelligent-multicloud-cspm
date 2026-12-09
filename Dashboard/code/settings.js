@@ -67,8 +67,7 @@
     return `<span class="settings-provider-mark" data-provider="${name}" role="img" aria-label="${name} logo">${icon(key)}</span>`;
   }
   function cloudApiUrl(path) {
-    const origin = new URL(window.location.origin);
-    origin.port = "8765";
+    const origin = window.cspmApiOrigin();
     return new URL(path, origin);
   }
   async function cloudApi(path, configuration) {

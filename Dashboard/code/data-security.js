@@ -1,7 +1,6 @@
 (() => {
   "use strict";
-  const apiOrigin = new URL(window.location.origin);
-  apiOrigin.port = "8765";
+  const apiOrigin = window.cspmApiOrigin();
   const apiFetch = (path, options = {}) => fetch(new URL(path, apiOrigin), { credentials: "include", ...options });
   const $ = (id) => document.getElementById(id);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

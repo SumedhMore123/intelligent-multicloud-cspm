@@ -47,6 +47,24 @@ def test_login_uses_pkce_and_rejects_external_next_path(tmp_path, monkeypatch):
     assert state in authenticator._pending
 
 
+def test_public_https_oidc_urls_are_supported(tmp_path):
+    authenticator = auth.OIDCAuthenticator(
+        issuer=ISSUER,
+        client_id=CLIENT_ID,
+        client_secret="test-secret",
+        redirect_uri="https://api.imcspm.spidy/auth/callback",
+        dashboard_url="https://imcspm.spidy",
+        data_root=tmp_path,
+    )
+
+    assert authenticator._safe_public_url(
+        authenticator.redirect_uri, {"/auth/callback"}
+    )
+    assert authenticator._safe_public_url(
+        authenticator.dashboard_url, {"", "/"}
+    )
+
+
 def test_oidc_callback_verifies_signed_id_token_and_nonce(tmp_path, monkeypatch):
     authenticator = configured_authenticator(tmp_path)
     key = jwk.generate_key(

@@ -3,8 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const PAGE_SIZE = 20;
-  const apiOrigin = new URL(window.location.origin);
-  apiOrigin.port = "8765";
+  const apiOrigin = window.cspmApiOrigin();
   const apiFetch = (path, options = {}) => fetch(new URL(path, apiOrigin), { credentials: "include", ...options });
   const severityRank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0, PASS: 0 };
   let shared;

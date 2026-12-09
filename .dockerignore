@@ -3,6 +3,11 @@
 .env
 .env.*
 node_modules
+.venv
+spidy_backend
+spidy_frontend
+Dashboard
+docs
 dist
 __pycache__
 *.pyc

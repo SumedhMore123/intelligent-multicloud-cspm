@@ -18,14 +18,13 @@
           <p class="subtitle">High-level overview of cloud security posture, risk exposure, and priority actions</p>
         </div>
         <div class="topbar-actions exec-topbar-actions">
-          <div class="date-range-selector exec-scan-label" title="Current findings dataset; historical scan periods are not available">
+          <button id="currentDatasetButton" class="date-range-selector exec-scan-label" type="button" title="View current findings dataset details" aria-haspopup="dialog">
             <span data-cspm-icon="calendar" aria-hidden="true"></span>
             <span>Current dataset</span>
-          </div>
+          </button>
           <button id="refreshBtn" class="icon-btn" type="button" title="Refresh executive summary" aria-label="Refresh executive summary">
             <span data-cspm-icon="refresh" aria-hidden="true"></span>
           </button>
-          <button id="themeToggle" class="theme-toggle" type="button" aria-label="Toggle color theme"><span data-cspm-icon="moon" aria-hidden="true"></span><span>Dark</span></button>
         </div>
       </header>
       <main class="content exec-content" id="execContent" aria-busy="true">
@@ -45,6 +44,11 @@
       </main>
     </div>
   </div>
+  <div class="exec-dataset-backdrop" id="currentDatasetBackdrop" hidden></div>
+  <dialog class="exec-dataset-dialog" id="currentDatasetDialog" aria-labelledby="currentDatasetTitle">
+    <div class="exec-dataset-head"><div><span class="exec-eyebrow">ACTIVE ASSESSMENT</span><h2 id="currentDatasetTitle">Current Dataset</h2></div><button id="currentDatasetClose" class="icon-btn" type="button" aria-label="Close dataset details"><span data-cspm-icon="close" aria-hidden="true"></span></button></div>
+    <div id="currentDatasetBody" class="exec-dataset-body"></div>
+  </dialog>
   <script src="data.js"></script>
   <script src="nav.js"></script>
   <script src="script.js"></script>

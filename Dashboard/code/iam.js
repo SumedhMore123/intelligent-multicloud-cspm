@@ -6,8 +6,7 @@
 // No build step
 // ============================================================
 
-const iamApiOrigin = new URL(window.location.origin);
-iamApiOrigin.port = "8765";
+const iamApiOrigin = window.cspmApiOrigin();
 const iamApiFetch = (path, options = {}) => fetch(new URL(path, iamApiOrigin), { credentials: "include", ...options });
 
 const SEVERITY_META = {

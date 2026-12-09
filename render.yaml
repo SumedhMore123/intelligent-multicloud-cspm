@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: imcspm-cspm-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: CSPM_API_ONLY
+        value: "true"
+      - key: CSPM_API_HOST
+        value: "0.0.0.0"
+      - key: CSPM_DASHBOARD_URL
+        value: "https://imcspm.spidy"
+      - key: CSPM_ALLOWED_ORIGINS
+        value: "https://imcspm.spidy"
+      - key: CSPM_COOKIE_SECURE
+        value: "true"
+      - key: OIDC_REDIRECT_URI
+        value: "https://api.imcspm.spidy/auth/callback"
+      - key: CSPM_DATA_ROOT
+        value: "/var/data/cspm"
+      - key: OIDC_ISSUER
+        sync: false
+      - key: OIDC_CLIENT_ID
+        sync: false
+      - key: OIDC_CLIENT_SECRET
+        sync: false
+      - key: SPIDY_BRIDGE_SECRET
+        generateValue: true
+    disk:
+      name: imcspm-cspm-data
+      mountPath: /var/data
+      sizeGB: 1
