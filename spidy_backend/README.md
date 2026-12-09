@@ -18,8 +18,10 @@ python -m venv spidy_backend\.venv
 ## Configure
 
 Set environment variables from `spidy_backend/.env.example`. The FastAPI
-application reads process environment variables; it does not automatically
-read a `.env` file. Configure a newly generated `GEMINI_API_KEY` only in the
+application loads `spidy_backend/.env` (anchored to the application source
+directory); process environment variables take precedence. The legacy OIDC
+dashboard reads its configuration from process environment variables and does
+not load that file. Configure a newly generated `GEMINI_API_KEY` only in the
 backend environment. To let the existing OIDC dashboard call FastAPI, set the
 same random `SPIDY_BRIDGE_SECRET` (at least 32 characters) in both backend
 processes and set `SPIDY_OIDC_ISSUER` to the same issuer used by the dashboard.

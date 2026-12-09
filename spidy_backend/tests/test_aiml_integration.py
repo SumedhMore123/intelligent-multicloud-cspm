@@ -36,6 +36,8 @@ FINDING = {
     "data_sensitivity_1_to_5": 2, "backup_enabled": True,
 }
 
+_MISSING_CLASSIFICATION_STATUS = object()
+
 
 def _assistant_app():
     return create_app(Settings(
@@ -157,6 +159,136 @@ def test_registry_and_advisory_aiml_endpoints():
         assert proposal_body["proposal"]["comparison"]["alternatives"]
         invalid = client.post("/api/v1/aiml/analyze", json={**FINDING, "api_key": "must_not_be_accepted"}, headers=headers)
         assert invalid.status_code == 422
+
+
+def _install_classification_stub(
+    registry, status=_MISSING_CLASSIFICATION_STATUS, classification_available=True,
+):
+    classification = {
+        "predicted_category": "NETWORK",
+        "misconfiguration_probability": 0.9,
+        "decision_threshold": 0.05,
+        "model_notice": "Deterministic regression-test classification.",
+    }
+    if status is not _MISSING_CLASSIFICATION_STATUS:
+        classification["status"] = status
+
+    class StubPredictor:
+        def analyze_cloud_finding(self, finding):
+            prediction = {
+                "project": "IntentGuard AI",
+                "finding_id": finding.get("finding_id"),
+                "provider": finding["provider"],
+                "resource_type": finding["resource_type"],
+                "risk_assessment": {
+                    "synthetic_risk_score": 50.0,
+                    "scale": "0-100 synthetic benchmark scale",
+                    "model_notice": "Deterministic regression-test risk result.",
+                },
+                "execution_allowed": False,
+            }
+            if classification_available:
+                prediction["classification"] = dict(classification)
+            return prediction
+
+    registry.predictor = StubPredictor()
+
+
+def _analyze_with_stubbed_classification(
+    status=_MISSING_CLASSIFICATION_STATUS, classification_available=True,
+):
+    app = create_app(Settings(
+        environment="test",
+        database_url="sqlite+pysqlite:///:memory:",
+        secret_key="x" * 32,
+        gemini_api_key=None,
+    ))
+    client_context = TestClient(app)
+    client_context.__enter__()
+    headers = _assistant_headers(client_context, app, f"rag-status-{id(app)}@example.test")
+    registry = app.state.aiml
+    _install_classification_stub(registry, status, classification_available)
+    rag_calls = []
+    actual_retrieve = registry.rag.retrieve_for_finding
+
+    def record_retrieval(finding, top_k=5):
+        rag_calls.append(dict(finding))
+        return actual_retrieve(finding, top_k=top_k)
+
+    registry.rag.retrieve_for_finding = record_retrieval
+    response = client_context.post("/api/v1/aiml/analyze", json=FINDING, headers=headers)
+    return client_context, response, rag_calls
+
+
+def test_stateless_analyze_compliant_finding_skips_retrieval_and_actions():
+    client, response, rag_calls = _analyze_with_stubbed_classification("compliant")
+    try:
+        assert response.status_code == 200, response.text
+        result = response.json()["result"]
+        assert result["classification"]["status"] == "compliant"
+        assert rag_calls == []
+        assert result["retrieval"]["status"] == "not_needed"
+        assert result["retrieval"]["results"] == []
+        assert result["retrieval"]["retrieved_kb_ids"] == []
+        comparison = result["remediation_comparison"]["comparison"]
+        assert comparison["status"] == "not_needed"
+        assert comparison["recommended_alternative_id"] is None
+        assert comparison["alternatives"] == []
+    finally:
+        client.__exit__(None, None, None)
+
+
+@pytest.mark.parametrize(
+    ("reported_status", "expected_status"),
+    [("misconfigured", "misconfigured"), ("non-compliant", "misconfigured")],
+)
+def test_stateless_analyze_passes_noncompliant_status_to_rag(
+    reported_status, expected_status,
+):
+    client, response, rag_calls = _analyze_with_stubbed_classification(
+        reported_status
+    )
+    try:
+        assert response.status_code == 200, response.text
+        result = response.json()["result"]
+        assert result["classification"]["status"] == expected_status
+        assert len(rag_calls) == 1
+        assert rag_calls[0]["status"] == expected_status
+        assert result["retrieval"]["results"]
+        assert any(item.get("kb_id") for item in result["retrieval"]["results"])
+        assert result["remediation_comparison"]["comparison"]["alternatives"]
+    finally:
+        client.__exit__(None, None, None)
+
+
+@pytest.mark.parametrize(
+    ("reported_status", "classification_available"),
+    [
+        (_MISSING_CLASSIFICATION_STATUS, True),
+        (None, True),
+        ("unknown", True),
+        ("unsupported", True),
+        (_MISSING_CLASSIFICATION_STATUS, False),
+    ],
+    ids=["missing", "null", "unknown", "invalid", "unavailable"],
+)
+def test_stateless_analyze_unknown_classification_skips_retrieval_and_actions(
+    reported_status, classification_available,
+):
+    client, response, rag_calls = _analyze_with_stubbed_classification(
+        reported_status, classification_available
+    )
+    try:
+        assert response.status_code == 200, response.text
+        result = response.json()["result"]
+        assert result["classification"]["status"] == "unknown"
+        assert rag_calls == []
+        assert result["retrieval"]["status"] == "not_run"
+        assert result["retrieval"]["error_code"] == "classification_unavailable"
+        assert result["retrieval"]["results"] == []
+        assert result["remediation_comparison"]["comparison"]["alternatives"] == []
+    finally:
+        client.__exit__(None, None, None)
 
 
 def test_bridge_authentication_is_signed_fresh_and_single_use():

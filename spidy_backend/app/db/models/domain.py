@@ -297,6 +297,12 @@ class ExecutionJob(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     job_payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A claim is durable and intentionally separate from the idempotency key.  It
+    # lets a later process distinguish a safely retryable failure from an
+    # interrupted/uncertain provider attempt.
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    claim_token: Mapped[str | None] = mapped_column(String(64), index=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     approval_request: Mapped[ApprovalRequest] = relationship(back_populates="execution_jobs")
     recovery_snapshots: Mapped[list["RecoverySnapshot"]] = relationship(back_populates="execution_job")
 

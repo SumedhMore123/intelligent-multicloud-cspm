@@ -56,7 +56,7 @@ def _verify_audit_chain(db):
         previous_hash = record.event_hash
     return True
 
-def event(db, actor, action, entity):
+def event(db, actor, action, entity, *, metadata=None, correlation_id="api"):
     db.flush()
     previous = db.scalar(
         select(AuditEvent)
@@ -69,10 +69,10 @@ def event(db, actor, action, entity):
         action=action,
         entity_type=entity.__tablename__,
         entity_id=entity.id,
-        correlation_id="api",
+        correlation_id=correlation_id,
         event_at=datetime.now(timezone.utc).replace(tzinfo=None),
         previous_hash=previous.event_hash if previous else "GENESIS",
-        metadata_json={},
+        metadata_json=dict(metadata or {}),
     )
     record.event_hash = _audit_digest(record)
     db.add(record)

@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import logging
+
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from ..core.config import Settings
+
+
+logger = logging.getLogger("spidy_backend.database")
 
 
 class DatabaseManager:
@@ -20,8 +25,21 @@ class DatabaseManager:
         self.last_error: str | None = None
 
     def initialize(self) -> None:
-        dsn = self.settings.database_dsn
+        try:
+            dsn = self.settings.database_dsn
+        except ValueError:
+            self.engine = None
+            self.session_factory = None
+            self.last_error = "Database configuration is incomplete."
+            logger.warning(
+                "Database configuration is incomplete.",
+                extra={"event": "database.configuration_invalid"},
+            )
+            return
         if not dsn:
+            self.engine = None
+            self.session_factory = None
+            self.last_error = "Database is not configured."
             return
         options: dict = {"pool_pre_ping": True, "future": True}
         if dsn.startswith("sqlite"):
@@ -39,12 +57,17 @@ class DatabaseManager:
             self.engine = create_engine(dsn, **options)
             self.session_factory = sessionmaker(bind=self.engine, autoflush=False, expire_on_commit=False)
             self.last_error = None
-        except (SQLAlchemyError, ValueError, ImportError):
+        except (SQLAlchemyError, ValueError, ImportError) as exc:
             # A configuration/driver failure must not disclose a DSN or password in
             # the startup path. Readiness exposes only the generic state.
             self.engine = None
             self.session_factory = None
             self.last_error = "Database initialization failed."
+            logger.warning(
+                "Database engine initialization failed (%s).",
+                type(exc).__name__,
+                extra={"event": "database.initialization_failed"},
+            )
 
     def check_connection(self) -> bool:
         if self.engine is None:
@@ -54,8 +77,13 @@ class DatabaseManager:
                 connection.execute(text("SELECT 1"))
             self.last_error = None
             return True
-        except SQLAlchemyError:
+        except SQLAlchemyError as exc:
             self.last_error = "Database connectivity check failed."
+            logger.warning(
+                "Database connectivity check failed (%s).",
+                type(exc).__name__,
+                extra={"event": "database.connectivity_failed"},
+            )
             return False
 
     def dispose(self) -> None:
