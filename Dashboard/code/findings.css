@@ -120,6 +120,13 @@
 .related-main strong { overflow: hidden; color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .related-main small,.related-reason { color: var(--muted); font-size: 12px; }
 .related-reason { flex: 0 0 auto; align-self: center; }
+.remediation-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.remediation-result { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 12px; line-height: 1.6; }
+.remediation-result[hidden] { display: none; }
+.remediation-result h4 { margin: 10px 0 5px; color: var(--ink); font-size: 13px; }
+.remediation-result ol { padding-left: 20px; }
+.remediation-result li { margin: 4px 0; }
+.remediation-result .drawer-section { margin-top: 12px; }
 .drawer-action { display: inline-flex; align-items: center; gap: 6px; margin-top: 15px; color: var(--accent); font-size: 13px; font-weight: 650; }
 .drawer-action svg { width: 14px; height: 14px; }
 body.drawer-open { overflow: hidden; }

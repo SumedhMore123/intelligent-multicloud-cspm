@@ -15,6 +15,8 @@
   ];
   let shared = null;
   let findings = [];
+  let sharedFindings = [];
+  let workflowDataAvailable = false;
 
   function domainLabel(finding) {
     const value = shared.normalizeDomain(finding).trim();
@@ -172,17 +174,24 @@
   }
   function detailMarkup(f) {
     const related = relatedFindings(f);
+    const databaseFindingId = f.database_finding_id;
     const fields = [
       ["Severity", severityPill(f)], ["Status", statusPill(f)], ["Cloud", provider(f)], ["Domain", esc(domainLabel(f))],
-      ["Resource type", esc(f.resource_type || "Not recorded")], ["Resource ID", esc(f.resource_id || "Not recorded")],
+      ["Resource name", esc(f.resource_name || "Not recorded")], ["Resource type", esc(f.resource_type || "Not recorded")],
+      ["Resource ID", esc(f.resource_id || "Not recorded")], ["Description", esc(f.description || f.finding || "Not recorded")],
       ["Risk score", esc(formatRisk(f))], ["Detected", `<time datetime="${esc(f.detected_at || "")}">${esc(displayDate(f.detected_at))}</time>`]
     ];
     return `<div class="drawer-id-row"><code id="copyValue">${esc(f.finding_id || "Not recorded")}</code><button class="copy-id" id="copyFindingId" type="button"><span data-cspm-icon="copy">${window.CSPM_ICONS.copy}</span><span>Copy ID</span></button></div>
-      <dl class="drawer-meta">${fields.map(([label, value]) => `<div class="drawer-field"><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
+      <dl class="drawer-meta">${fields.map(([label, value]) => `<div class="drawer-field${label === "Description" ? " drawer-field-wide" : ""}"><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
       <section class="drawer-section"><h3>Evidence</h3><p class="evidence-text">${esc(evidenceText(f.evidence) || "No evidence recorded for this finding.")}</p></section>
       <section class="drawer-section"><h3>Potential security impact</h3><p class="evidence-text">${esc(`${severity(f)} severity impact on ${f.resource_type || "the affected resource"} ${f.resource_id || ""}.`)}</p></section>
       <section class="drawer-section"><h3>Spidy AI remediation</h3><div id="findingAiRecommendation" role="status"><p class="evidence-text">Requesting finding-specific guidance…</p></div></section>
       <section class="drawer-section"><h3>Related findings</h3>${related.length ? `<div class="related-list">${related.map(({ finding: item, index, reason }) => `<button class="related-item" type="button" data-open-id="${esc(item.finding_id || "")}" data-record-index="${index}"><span class="related-main"><strong>${esc(item.finding || "Untitled finding")}</strong><small>${esc(item.finding_id || "No ID")} · ${esc(item.resource_id || "Resource not recorded")} · ${esc(severity(item))}</small></span><span class="related-reason">${esc(reason)}</span></button>`).join("")}</div>` : `<p class="evidence-text">No directly related findings found.</p>`}</section>
+      <section class="drawer-section remediation-actions"><h3>Remediation workflow</h3>${databaseFindingId
+        ? `<p class="evidence-text">Recommendations are retrieved from the configured ML/RAG services. Cloud changes are disabled in this stage.</p><div class="remediation-buttons"><button class="btn btn-outline" type="button" data-remediation-action="preview" data-finding-id="${esc(databaseFindingId)}">View Remediation Steps</button><button class="btn btn-primary" type="button" data-remediation-action="status" data-finding-id="${esc(databaseFindingId)}">Auto Remediate Status</button></div><div class="remediation-result" id="remediationResult" role="status" aria-live="polite" hidden></div>`
+        : `<p class="evidence-text">${workflowDataAvailable
+          ? "This shared finding is not linked to an owner-scoped persisted record. Remediation actions are unavailable."
+          : "The owner-scoped remediation service is unavailable. No remediation action is offered for this shared finding."}</p>`}</section>
       ${domainLabel(f) === "IAM" ? `<a class="drawer-action" href="iam.html"><span data-cspm-icon="iam" aria-hidden="true"></span>Open IAM Security</a>` : `<a class="drawer-action" href="index.html#latestFindingsPanel"><span data-cspm-icon="dashboard" aria-hidden="true"></span>Open Dashboard</a>`}`;
   }
   function updateUrl(id, recordIndex = null, replace = false) {
@@ -287,7 +296,8 @@
     if (!shared || typeof shared.getFindings !== "function" || !shared.hasDataSource()) throw new Error("Shared findings source is unavailable");
     const records = shared.getFindings();
     if (!Array.isArray(records)) throw new Error("Shared findings data is invalid");
-    findings = records.filter((f) => f && typeof f === "object");
+    sharedFindings = records.filter((f) => f && typeof f === "object");
+    findings = sharedFindings;
     renderFilters(); renderSummary(); render();
     if (state.filtersCollapsed == null) state.filtersCollapsed = window.innerWidth <= 768;
     const collapsed = state.filtersCollapsed;
@@ -296,6 +306,122 @@
     $("findingsError").hidden = true; $("findingSummary").hidden = false; $("findingSearch").disabled = false;
     $("findingToolbar").hidden = false; $("findingsTablePanel").hidden = false;
     $("findingsContent").setAttribute("aria-busy", "false");
+  }
+  async function loadWorkflowFindings() {
+    try {
+      const response = await fetch("/api/aiml/findings", {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin"
+      });
+      if (!response.ok) throw new Error(`Remediation findings request failed (${response.status})`);
+      const payload = await response.json();
+      if (!payload || !Array.isArray(payload.items)) throw new Error("Remediation findings response was invalid");
+      workflowDataAvailable = true;
+      findings = payload.items.length ? payload.items : sharedFindings;
+    } catch (error) {
+      workflowDataAvailable = false;
+      findings = sharedFindings;
+      console.warn("Owner-scoped remediation findings are unavailable:", error);
+    }
+    state.page = 1;
+    renderFilters();
+    renderSummary();
+    render();
+    if ($("findingDrawer").classList.contains("is-open") && Number.isInteger(state.selectedIndex) && findings[state.selectedIndex]) {
+      $("drawerTitle").textContent = findings[state.selectedIndex].finding || findings[state.selectedIndex].finding_id || "Finding";
+      $("drawerContent").innerHTML = detailMarkup(findings[state.selectedIndex]);
+    }
+  }
+  function impactMarkup(impact) {
+    if (!impact || typeof impact !== "object") return "";
+    const entries = Object.entries(impact).filter(([, value]) => value && typeof value === "object" && "category" in value);
+    return entries.length ? `<section class="drawer-section"><h3>Impact assessment</h3><dl class="drawer-meta">${entries.map(([key, value]) => `<div class="drawer-field"><dt>${esc(key.replaceAll("_", " "))} · ${esc(value.category)}</dt><dd>${esc(value.reason || "No reason supplied.")}</dd></div>`).join("")}</dl><p class="evidence-text">Impact estimates may be heuristic. Unknown values are not measured assurances.</p></section>` : "";
+  }
+  function renderRemediationResult(panel, payload) {
+    const recommendation = payload.recommendation;
+    const steps = recommendation && Array.isArray(recommendation.steps) ? recommendation.steps : [];
+    const refs = recommendation && Array.isArray(recommendation.references) ? recommendation.references : [];
+    const request = payload.approval_request;
+    panel.innerHTML = `<p><strong>Workflow:</strong> ${esc(payload.workflow_status || payload.status || "UNKNOWN")}</p>
+      <p><strong>Classification:</strong> ${esc(payload.classification?.status || "unknown")}</p>
+      ${payload.classification?.notice ? `<p class="evidence-text">${esc(payload.classification.notice)}</p>` : ""}
+      ${payload.finding ? `<p><strong>Root cause:</strong> ${esc(payload.finding.root_cause || "Not independently determined from the available finding evidence.")}</p><p><strong>Security impact:</strong> ${esc(payload.finding.security_impact || "Not independently assessed from live provider state.")}</p>` : ""}
+      ${payload.current_risk ? `<p><strong>Current risk:</strong> Synthetic model score ${esc(payload.current_risk.synthetic_risk_score ?? "unavailable")} (${esc(payload.current_risk.scale || "not measured")}). Expected risk after remediation: unavailable pending verification.</p>` : ""}
+      ${recommendation ? `<h4>Recommended remediation</h4><ol>${steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol>
+        <p><strong>Required permissions:</strong> ${esc(Array.isArray(recommendation.required_permissions) ? recommendation.required_permissions.join(", ") : recommendation.required_permissions || "Not verified")}</p>
+        <p><strong>Operational risks:</strong> ${esc([...(recommendation.operational_risks || []), ...(recommendation.preconditions || [])].join("; ") || "Unknown; review required.")}</p>
+        <p><strong>Verification:</strong> ${esc((recommendation.verification || []).join("; ") || "No verification steps were retrieved.")}</p>
+        <p><strong>References:</strong> ${esc(refs.map((ref) => ref.kb_id || "Unidentified source").join(", ") || "None")}</p>` : `<p class="evidence-text">${esc(payload.retrieval?.notice || "No verified remediation recommendation is available.")}</p>`}
+      ${impactMarkup(payload.impact_assessment)}
+      ${payload.safety_validation ? `<section class="drawer-section"><h3>Safety validation</h3><p>${esc(payload.safety_validation.decision)} — ${esc((payload.safety_validation.errors || []).concat(payload.safety_validation.warnings || []).join("; ") || "No policy warnings were returned.")}</p></section>` : ""}
+      ${payload.execution_readiness ? `<p class="evidence-text">${esc(payload.execution_readiness.message || "Execution remains disabled.")} Cloud changes performed: ${payload.execution_readiness.cloud_changes_performed === false ? "No" : "Not reported"}.</p>` : ""}
+      ${request ? `<section class="drawer-section"><h3>Approval request</h3><p>Status: ${esc(request.status)} · Requester: ${esc(request.requester || request.requester_id || "Unavailable")}</p>
+        ${request.decisions?.map((decision) => `<p>${esc(decision.decision)} by ${esc(decision.approver || decision.approver_id || "Unavailable")} at ${esc(decision.decided_at || "time unavailable")}${decision.reason ? `: ${esc(decision.reason)}` : ""}</p>`).join("") || ""}
+        ${request.can_decide ? `<div class="remediation-buttons"><button class="btn btn-outline" type="button" data-approval-decision="approve" data-approval-id="${esc(request.id)}">Approve</button><button class="btn btn-outline" type="button" data-approval-decision="reject" data-approval-id="${esc(request.id)}">Reject</button></div>` : ""}
+        ${request.can_cancel ? `<button class="btn btn-outline" type="button" data-approval-decision="cancel" data-approval-id="${esc(request.id)}">Cancel request</button>` : ""}
+      </section>` : ""}
+      ${payload.approval_request_allowed && !request ? `<button class="btn btn-primary" type="button" data-request-approval="${esc(recommendation?.remediation_id || "")}">Request approval</button>` : ""}
+      <p class="evidence-text">Execution status: not executed. Cloud changes performed: no.</p>`;
+  }
+  async function handleRemediationAction(event) {
+    const action = event.target.closest("[data-remediation-action]");
+    const approvalButton = event.target.closest("[data-approval-decision]");
+    const requestButton = event.target.closest("[data-request-approval]");
+    if (!action && !approvalButton && !requestButton) return;
+    const panel = $("remediationResult");
+    if (!panel) return;
+    panel.hidden = false;
+    panel.textContent = "Loading remediation workflow…";
+    const buttons = [action, approvalButton, requestButton].filter(Boolean);
+    buttons.forEach((button) => { button.disabled = true; });
+    try {
+      let url, method = "POST", body = {};
+      if (action?.dataset.remediationAction === "status") {
+        url = `/api/aiml/findings/${encodeURIComponent(action.dataset.findingId)}/remediation/execution-status`;
+      } else if (action) url = `/api/aiml/findings/${encodeURIComponent(action.dataset.findingId)}/remediation/preview`;
+      else if (requestButton) {
+        url = `/api/aiml/findings/${encodeURIComponent(findings[state.selectedIndex].database_finding_id)}/remediation/approval-request`;
+        body = { remediation_id: requestButton.dataset.requestApproval };
+      } else {
+        const approvalId = encodeURIComponent(approvalButton.dataset.approvalId);
+        const decision = approvalButton.dataset.approvalDecision;
+        url = `/api/aiml/approval-requests/${approvalId}${decision === "cancel" ? "/cancel" : `/${decision}`}`;
+        if (decision === "reject") {
+          const reason = window.prompt("Enter a rejection reason:");
+          if (!reason || !reason.trim()) throw new Error("A rejection reason is required.");
+          body = { reason: reason.trim() };
+        }
+      }
+      const response = await fetch(url, {
+        method,
+        credentials: "same-origin",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        const detail = payload.detail;
+        throw new Error(typeof detail === "string" ? detail : detail?.message || payload.error || `Request failed (${response.status})`);
+      }
+      if (action?.dataset.remediationAction === "status") {
+        panel.innerHTML = `<p><strong>Execution status:</strong> ${esc(payload.status || "BLOCKED")}</p>
+          <p><strong>Verification status:</strong> ${esc(payload.verification_status || "NOT_RUN")}</p>
+          <p><strong>Live execution:</strong> Disabled</p>
+          <p class="evidence-text">${esc(payload.message || "No provider action is available.")}</p>
+          <p class="evidence-text">Cloud changes performed: no.</p>`;
+      } else if (action) renderRemediationResult(panel, payload);
+      else if (requestButton) renderRemediationResult(panel, { approval_request: payload, workflow_status: "APPROVAL_REQUESTED", execution_status: "not_executed" });
+      else {
+        const statusResponse = await fetch(`/api/aiml/approval-requests/${encodeURIComponent(approvalButton.dataset.approvalId)}`, { credentials: "same-origin", headers: { Accept: "application/json" } });
+        const statusPayload = await statusResponse.json();
+        if (!statusResponse.ok) throw new Error(statusPayload.detail?.message || `Approval status request failed (${statusResponse.status})`);
+        renderRemediationResult(panel, { approval_request: statusPayload, workflow_status: "APPROVAL_" + statusPayload.status });
+      }
+    } catch (error) {
+      panel.textContent = error.message || "The remediation workflow could not be completed.";
+    } finally {
+      buttons.forEach((button) => { button.disabled = false; });
+    }
   }
   function showError() {
     $("findingSummary").hidden = true; $("findingSearch").disabled = true; $("findingFilters").hidden = true;
@@ -322,10 +448,11 @@
     $("findingsBody").addEventListener("click", (event) => { const opener = event.target.closest("[data-open-id]"); const row = event.target.closest("tr[data-finding-id]"); const id = opener?.dataset.openId || row?.dataset.findingId; const index = opener?.dataset.recordIndex ?? row?.dataset.recordIndex; if (id) openDrawer(id, false, index == null ? null : Number(index)); });
     $("findingsBody").addEventListener("keydown", (event) => { if ((event.key === "Enter" || event.key === " ") && event.target.matches("tr[data-finding-id]")) { event.preventDefault(); openDrawer(event.target.dataset.findingId, false, Number(event.target.dataset.recordIndex)); } });
     $("drawerContent").addEventListener("click", (event) => { if (event.target.closest("#copyFindingId")) { copyId(); return; } const related = event.target.closest("[data-open-id]"); if (related) openDrawer(related.dataset.openId, false, Number(related.dataset.recordIndex)); });
+    $("drawerContent").addEventListener("click", handleRemediationAction);
     $("drawerClose").addEventListener("click", () => closeDrawer()); $("drawerBackdrop").addEventListener("click", () => closeDrawer());
     $("findingsExport").addEventListener("click", exportJson);
-    $("findingsRefresh").addEventListener("click", () => { try { setData(); $("findingsStatus").textContent = "Findings refreshed from the shared data source"; } catch (_) { showError(); } });
-    $("findingsRetry").addEventListener("click", () => { try { setData(); } catch (_) { showError(); } });
+    $("findingsRefresh").addEventListener("click", async () => { try { setData(); await loadWorkflowFindings(); $("findingsStatus").textContent = "Findings refreshed"; } catch (_) { showError(); } });
+    $("findingsRetry").addEventListener("click", async () => { try { setData(); await loadWorkflowFindings(); } catch (_) { showError(); } });
     $("pageSize").addEventListener("change", (event) => { state.pageSize = [20, 50, 100].includes(Number(event.target.value)) ? Number(event.target.value) : 20; window.CSPMSettings?.saveCSPMSettings?.({ tablePageSize: state.pageSize }); state.page = 1; render(); });
     $("prevPage").addEventListener("click", () => { state.page = Math.max(1, state.page - 1); render(); });
     $("nextPage").addEventListener("click", () => { state.page += 1; render(); });
@@ -341,6 +468,7 @@
     });
     window.addEventListener("popstate", () => { const params = new URLSearchParams(location.search); const id = params.get("id"); if (id) openDrawer(id, true, params.has("record") ? Number(params.get("record")) : null); else closeDrawer(true); });
     const initialParams = new URLSearchParams(location.search); const initialId = initialParams.get("id"); if (initialId) openDrawer(initialId, true, initialParams.has("record") ? Number(initialParams.get("record")) : null);
+    loadWorkflowFindings();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true }); else init();
 })();

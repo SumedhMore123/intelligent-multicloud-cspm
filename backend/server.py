@@ -20,6 +20,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request as URLRequest, urlopen
 
 from . import aws_credential_store
+from .aiml_proxy import aiml_proxy_target
 from .auth import (
     AuthenticationError,
     OIDCAuthenticator,
@@ -549,6 +550,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/aiml/status":
             return self._proxy_aiml("GET", "/aiml/status", b"", user)
+        proxy_route = aiml_proxy_target("GET", path)
+        if proxy_route:
+            route = proxy_route + (f"?{parsed.query}" if parsed.query else "")
+            return self._proxy_aiml("GET", route, b"", user)
         if path == "/api/auth/cloud-config":
             try:
                 configurations = authenticator.load_cloud_configs(user["sub"])
@@ -700,6 +705,14 @@ class Handler(BaseHTTPRequestHandler):
             if method != "POST":
                 return self._send(405, {"error": "Method not allowed"})
             return self._proxy_aiml(method, route, json.dumps(body, separators=(",", ":")).encode("utf-8"), user)
+        proxy_route = aiml_proxy_target("POST", path)
+        if proxy_route:
+            return self._proxy_aiml(
+                "POST",
+                proxy_route,
+                json.dumps(body, separators=(",", ":")).encode("utf-8"),
+                user,
+            )
 
         if path == "/api/reports/generate":
             report_type = body.get("type", "executive")

@@ -1,4 +1,4 @@
-"""Validated, environment-only configuration for the isolated SPIDY API."""
+"""Validated configuration for the isolated SPIDY API."""
 
 from __future__ import annotations
 
@@ -12,8 +12,11 @@ from pydantic import AliasChoices, Field, SecretStr, field_validator, model_vali
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
 class Settings(BaseSettings):
-    """Runtime settings. Secrets are read from environment variables only."""
+    """Runtime settings. OS environment values take precedence over local config."""
 
     model_config = SettingsConfigDict(
         env_prefix="SPIDY_",
@@ -115,24 +118,50 @@ class Settings(BaseSettings):
 
     @property
     def database_configured(self) -> bool:
-        return bool(
-            (self.environment == "test" and self.test_database_url)
-            or self.database_url
-            or any((self.db_host, self.db_name, self.db_user, self.db_password))
+        return self.database_configuration_status == "configured"
+
+    @property
+    def database_configuration_status(self) -> str:
+        if (
+            self.environment == "test"
+            and self.test_database_url
+            and self.test_database_url.get_secret_value().strip()
+        ):
+            return "configured"
+        if self.database_url and self.database_url.get_secret_value().strip():
+            return "configured"
+        values = (
+            self.db_host,
+            self.db_name,
+            self.db_user,
+            self.db_password.get_secret_value() if self.db_password else None,
         )
+        present = tuple(bool(value and value.strip()) for value in values)
+        if all(present):
+            return "configured"
+        if any(present):
+            return "misconfigured"
+        return "not_configured"
 
     @property
     def database_dsn(self) -> str | None:
         """Build a MySQL DSN without ever logging or serializing its password."""
-        if self.environment == "test" and self.test_database_url:
+        if (
+            self.environment == "test"
+            and self.test_database_url
+            and self.test_database_url.get_secret_value().strip()
+        ):
             return self.test_database_url.get_secret_value()
-        if self.database_url:
+        if self.database_url and self.database_url.get_secret_value().strip():
             return self.database_url.get_secret_value()
-        values = (self.db_host, self.db_name, self.db_user, self.db_password)
-        if not any(values):
+        configuration_status = self.database_configuration_status
+        if configuration_status == "not_configured":
             return None
-        if not all(values):
-            raise ValueError("DB_HOST, DB_NAME, DB_USER, and DB_PASSWORD must be configured together.")
+        if configuration_status == "misconfigured":
+            raise ValueError(
+                "SPIDY_DB_HOST, SPIDY_DB_NAME, SPIDY_DB_USER, and SPIDY_DB_PASSWORD "
+                "must be configured together."
+            )
         return URL.create(
             "mysql+pymysql",
             username=self.db_user,
@@ -146,5 +175,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return process-cached settings after validation."""
-    return Settings()
+    """Return validated settings; environment variables override backend .env values."""
+    return Settings(_env_file=BACKEND_ENV_FILE, _env_file_encoding="utf-8")

@@ -18,6 +18,7 @@ from .core.logging import configure_logging
 from .core.request_context import request_id_context
 from .db.session import DatabaseManager
 from .aiml.registry import AIMLRegistry
+from .aiml.scanner_rescan_adapter import CanonicalScannerRescanAdapter
 from .middleware import RequestContextMiddleware
 from .schemas import ErrorDetail, ErrorResponse
 
@@ -70,6 +71,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.database = DatabaseManager(settings)
     app.state.bridge_nonces = {}
     app.state.bridge_nonce_lock = threading.Lock()
+    # No client is supplied here, so this adapter cannot authenticate or call a
+    # provider. It reports verification pending for unsupported/unconfigured
+    # rescans and is replaceable only by isolated test fixtures.
+    app.state.offline_rescan_adapter = CanonicalScannerRescanAdapter()
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,

@@ -1,4 +1,4 @@
-"""Foundational health routes; no cloud, database, or AIML calls occur here."""
+"""Foundational health routes with sanitized database readiness checks."""
 
 from __future__ import annotations
 
@@ -38,14 +38,24 @@ def _aiml_component(request: Request) -> ComponentStatus:
     return ComponentStatus(status="unavailable", detail=status.get("model_error") or status.get("rag_error") or "AIML components are unavailable.")
 
 
+def _database_component(request: Request) -> ComponentStatus:
+    settings: Settings = request.app.state.settings
+    configuration_status = settings.database_configuration_status
+    if configuration_status == "not_configured":
+        return ComponentStatus(status="not_configured", detail="Database configuration is missing.")
+    if configuration_status == "misconfigured":
+        return ComponentStatus(status="misconfigured", detail="Database configuration is incomplete.")
+    if request.app.state.database.check_connection():
+        return ComponentStatus(status="ready")
+    return ComponentStatus(status="unavailable", detail="Connectivity check failed.")
+
+
 @router.get("", response_model=HealthResponse, summary="Service health")
 async def health(request: Request) -> HealthResponse:
     settings: Settings = request.app.state.settings
-    database = request.app.state.database
-    db_status = "not_initialized" if not settings.database_configured else ("ready" if database.check_connection() else "unavailable")
     return _response(request, settings, {
         "application": ComponentStatus(status="ok"),
-        "database": ComponentStatus(status=db_status, detail="Not configured." if db_status == "not_initialized" else None),
+        "database": _database_component(request),
         "aiml": _aiml_component(request),
     })
 
@@ -59,17 +69,14 @@ async def liveness(request: Request) -> HealthResponse:
 @router.get("/ready", response_model=HealthResponse, summary="Readiness probe")
 async def readiness(request: Request) -> HealthResponse:
     settings: Settings = request.app.state.settings
-    database = request.app.state.database
-    if not settings.database_configured:
-        return _response(request, settings, {
-            "application": ComponentStatus(status="ready"),
-            "database": ComponentStatus(status="not_initialized", detail="No database is configured."),
-            "aiml": _aiml_component(request),
-        })
-    connected = database.check_connection()
+    database_status = _database_component(request)
     response = _response(request, settings, {
         "application": ComponentStatus(status="ready"),
-        "database": ComponentStatus(status="ready" if connected else "unavailable", detail=None if connected else "Connectivity check failed."),
+        "database": database_status,
         "aiml": _aiml_component(request),
     })
-    return response if connected else JSONResponse(status_code=503, content=response.model_dump())
+    return (
+        response
+        if database_status.status == "ready"
+        else JSONResponse(status_code=503, content=response.model_dump())
+    )
